@@ -2,9 +2,9 @@
 
 > Turn “I have a DSH plugin idea” into a delivery that is **clear, buildable and provable**.
 
-[中文 README](README.md) · [Full feature guide](docs/DETAIL.md) · [Changelog](CHANGELOG.md)
+[中文 README](README.md) · [Full feature guide](docs/DETAIL.md) · [Publishing guide](docs/PUBLISHING.en.md) · [Changelog](CHANGELOG.md)
 
-**DSH Plugin Forge Studio** is an installable DSH plugin, a specialist agent preset and a local-first web studio embedded in the plugin configuration page. Version **3.0.0** is verified against `DSH 0.3.0-rc.4`; treat other DSH versions as untested until verified.
+**DSH Plugin Forge Studio** is an installable DSH plugin, a specialist agent preset and a local-first web studio embedded in the plugin configuration page. Version **3.1.0** is verified against `DSH 0.3.0-rc.4`; treat other DSH versions as untested until verified. Release 3.1 adds an **automated publish panel and `plugin_forge_publish` tool** for any suitable plugin project: Dry Run → version and pack → create/commit/push → GitHub Release → market index. See the [publishing guide](docs/PUBLISHING.en.md).
 
 ![DSH Plugin Forge Studio — Composer](docs/assets/forge-workshop.png)
 
@@ -15,7 +15,7 @@ DSH plugin work crosses agent presets, host plugins, the browser half, slots, lo
 The studio turns that path into one loop:
 
 ```text
-frame the goal → generate a brief → start from a blueprint → prove it live → deliver by a 12-point checklist → leave reusable field notes for yourself and your AI
+frame the goal → generate a brief → start from a blueprint → prove it live → deliver by a 12-point checklist → publish with Dry Run and explicit confirmation → leave reusable field notes for yourself and your AI
 ```
 
 ## Highlights
@@ -26,10 +26,12 @@ frame the goal → generate a brief → start from a blueprint → prove it live
 | **Composer** | Goal, four plugin shapes, CUA toggle, boundary chips, live Markdown brief preview, copy/download |
 | **Blueprints** | Four routes with bilingual full-text search, shape filters, saved-only view and one-click load into the composer |
 | **Checklist** | Four groups × three checks with per-group progress, select/clear, two-step clear-all confirmation and Markdown report export |
+| **Publish** | A fifth tab that chains validation, versioning, packing, repository creation, push, Release, market index and verification for any suitable plugin project. Requires Dry Run and an exact confirmation phrase; shows live step state, artifacts and the failed step |
 | **Field notes** | A fourth tab with nine starter lessons, Markdown editing and safe preview, optimistic conflict protection, an eight-snapshot history ring and a structured quick-append form |
 | **AI knowledge tool** | The host registers `plugin_forge_lessons`: an agent can search by keyword, read the handbook, list entries and append a verified reusable lesson |
+| **AI release tool** | The host registers `plugin_forge_publish` with `dry_run` / `confirm` / `status` / `cancel`. The agent must present the plan and obtain your explicit approval before submitting the exact phrase |
 | **Interface** | Bilingual Chinese/English, adaptive light/dark theme, narrow layout, visible keyboard focus and reduced-motion support |
-| **Local-first** | No network calls beyond the plugin's own same-origin field-notes API, no third-party UI dependencies, remote fonts/images or analytics; drafts stay in the browser and the handbook is plain Markdown on this machine |
+| **Local-first** | Studio browsing loads no third-party UI dependencies, remote fonts/images or analytics; drafts stay in the browser and the handbook is plain Markdown on this machine. Publishing uses local `git` / `gh` / `npm` against the project you select: Dry Run only queries GitHub read-only, and real writes require your explicit confirmation |
 
 Read the [full feature guide](docs/DETAIL.md) for details and more screenshots.
 
@@ -62,7 +64,7 @@ cd dsh-plugin-forge-studio
 npm test
 ```
 
-Link the source directory into your DSH profile's bundle dependencies and reload it from **Plugins**. After installation you should see the specialist session preset, the **DSH Plugin Forge Studio** plugin entry, and its four-view studio under plugin configuration.
+Link the source directory into your DSH profile's bundle dependencies and reload it from **Plugins**. After installation you should see the specialist session preset, the **DSH Plugin Forge Studio** plugin entry, and its five-view studio under plugin configuration.
 
 ## Use it
 
@@ -91,13 +93,20 @@ client exception caused it, then fix it and run regression checks.
 4. In **Checklist**, tick the twelve checks as you produce evidence and copy/download the delivery report.
 5. Open **Field notes** to capture what actually worked. Next session, ask the agent to call `plugin_forge_lessons` with terms such as `EADDRINUSE` or `CUA`; you can also edit the same Markdown file directly.
 
-### Data and privacy
+### 3. Publish to GitHub and the DSH market
+
+Open **Publish** at the bottom of the studio, enter the absolute path of a plugin project, choose a version strategy and optional repository settings, then select **Run Dry Run**. Preflight lists the target version, repository, artifact directory, index URL, uncommitted-file warnings and remote-write steps. The publish button unlocks only after you type the confirmation phrase exactly. You can also ask an agent to use `plugin_forge_publish` for the Dry Run and confirm only after you explicitly approve.
+
+The publisher is not limited to Forge Studio; it supports other DSH plugin projects with an npm + GitHub layout. See the [publishing guide](docs/PUBLISHING.en.md) for prerequisites (Node.js, npm, Git, authenticated GitHub CLI), the seven steps, artifacts, error codes and failure handling.
+
+### 4. Data and privacy
 
 - Drafts, favourites and checkmarks live in browser `localStorage` under `dsh.pluginForge.draft.v1`. Clearing site data, changing origin/port, closing a private window, or clearing data after uninstall may lose drafts. Export important briefs and reports.
 - The host stores the field notes at `~/.dsh/plugin-forge/lessons.md` (override the directory with `DSH_PLUGIN_FORGE_DIR`). On first use it is initialised from the bundled `lessons.seed.md`. The file stays local, is not placed in browser storage and is never uploaded; up to eight history snapshots are kept beside it.
 - Field notes are plain Markdown you can back up or move in any editor. Never write access tokens, passwords, private customer data or internal credentials into them.
 - A report is a manually ticked delivery record — not an automated audit, security certification or signature.
 - The plugin does not modify the DSH installation, host source or other plugins.
+- Automated publishing is an explicit action. Dry Run writes neither the project nor a remote. After confirmation it updates the selected project's version/index files, creates packed artifacts, commits and pushes code, creates a Release and uploads assets. Remote writes are not rolled back automatically if a later step fails.
 
 ## Screenshots
 
@@ -113,8 +122,9 @@ client exception caused it, then fix it and run regression checks.
 dsh-plugin-forge-studio/
 ├─ package.json          # public npm metadata + dsh.bundle / dsh.client declarations
 ├─ cordis.patch.yml      # preset, persona and studio rows; layer overrides by id
-├─ index.js              # host half: field-notes store, API routes and plugin_forge_lessons tool
-├─ client.js             # browser half: data, four views, Markdown preview, CSS, slot/locale registration
+├─ index.js              # host half: field-notes store, publish API routes, both agent tools and publisher wiring
+├─ publisher.js          # dependency-free release engine: dry-run plans, validated git/npm/gh pipeline, jobs
+├─ client.js             # browser half: data, five views, Markdown preview, CSS, slot/locale registration
 ├─ lessons.seed.md       # nine starter lessons used to initialise the local handbook
 ├─ icon.svg              # plugin icon within the 32 KiB market limit
 ├─ locale/               # title/description/detail pointers used by the plugin detail page
@@ -122,15 +132,15 @@ dsh-plugin-forge-studio/
 ├─ docs/                 # bilingual guides and screenshots
 ├─ market.config.json    # market categories, labels, keywords and timestamp
 ├─ index.json            # generated DSH market format 1 index
-├─ scripts/              # self-check, field-notes behaviour tests, index builder, packer, clean-install smoke test
+├─ scripts/              # self-check, field-notes and publisher tests, index builder, packer, install smoke test
 └─ .github/workflows/    # CI
 ```
 
 The prebuilt browser half registers through `window.__ModuleLoader__.load({ id, factory })` and returns `{ name, inject, apply }`. Its `apply(ctx)` registers the bilingual dictionaries with `ctx.locale.register(...)` and injects `ForgePanel` into the package-name slot via `ctx.slots.inject('plugins.bundle.config', ...)`.
 
-`ForgePanel` contains four views. Its Field notes view talks to the host through the same-origin `/api/plugin-forge` API. Writes carry `X-Plugin-Forge: 1`; each save submits the hash it read and receives a 409 conflict if another tab or tool changed the file, so stale screens never silently overwrite newer content.
+`ForgePanel` contains five views. Its Field notes view talks to the host through the same-origin `/api/plugin-forge` API. Writes carry `X-Plugin-Forge: 1`; each save submits the hash it read and receives a 409 conflict if another tab or tool changed the file, so stale screens never silently overwrite newer content.
 
-`index.js` exports `name`, `inject: ['webServer', 'tools']` and `apply(ctx)`. It registers authenticated `/api/plugin-forge` routes and the `plugin_forge_lessons` agent tool, and wraps registrations in `ctx.effect` for cleanup. The store serialises writes, uses atomic rename and snapshots the replaced version. The tool offers `search`, `read`, `list` and `record`; it deliberately cannot delete or rewrite the whole handbook. Preset and plugin rows are assembled from `cordis.patch.yml`; the browser half is declared by `dsh.client`. The two halves remain different entry points.
+`index.js` exports `name`, `inject: ['webServer', 'tools']` and `apply(ctx)`. It registers authenticated `/api/plugin-forge` routes plus two agent tools, `plugin_forge_lessons` and `plugin_forge_publish`, and wraps registrations in `ctx.effect` for cleanup. The notes store serialises writes, uses atomic rename and snapshots the replaced version; its tool offers `search`, `read`, `list` and `record`, and deliberately cannot delete or rewrite the whole handbook. `publisher.js` is an independent exported release engine with an injectable command runner. `createPublisher()` owns 15-minute pending plans and one active job; its routes live under `/api/plugin-forge/publish/*` and writes require `X-Plugin-Forge: 1`. Preset and plugin rows are assembled from `cordis.patch.yml`; the browser half is declared by `dsh.client`. The two halves remain different entry points.
 
 All CSS is scoped under `.pf-shell` / `.pf-*` and maps DSH semantic tokens such as `--dsw-alias-bg-layer-1`, `--dsw-alias-label-primary` and `--dsw-alias-link` to internal `--pf-*` variables.
 
@@ -140,7 +150,8 @@ Requires Node.js ≥ 22.11 (tested on v24), npm and Git. Self-checks need no ins
 
 ```powershell
 npm test                  # metadata, syntax, locale parity, client and safety checks
-npm run test:lessons      # 46 field-notes checks: concurrency, conflicts, snapshots, tool and route wiring
+npm run test:publisher    # publisher checks: preflight, second confirmation, job state machine, routes, tool
+npm run test:lessons      # field-notes checks: concurrency, conflicts, snapshots, tool and route wiring
 npm run build             # release-mode self-check (requires showcase assets)
 npm run market:index      # build index.json from HEAD + market.config.json
 npm run market:check      # verify index matches pinned source
@@ -153,7 +164,7 @@ After editing `client.js`, run `node --check client.js`, reload the plugin from 
 
 ## Acceptance checklist
 
-- [ ] Plugin entry appears and its configuration shows the v3.0 hero without a blank page or console error.
+- [ ] Plugin entry appears and its configuration shows the v3.1 hero without a blank page or console error.
 - [ ] Composer: goal, shape, CUA, boundary chips, brief generation, copy and download work.
 - [ ] Drafts survive tab/language switches and refresh when localStorage is available.
 - [ ] Blueprint search, shape/saved filters, empty-state clear, favourite count and load-into-composer work in both languages.
@@ -165,11 +176,14 @@ After editing `client.js`, run `node --check client.js`, reload the plugin from 
 - [ ] Field notes: the first open shows nine seeded lessons; edits survive a reload; HTML in preview is rendered as text, not executed; a stale second tab gets a conflict notice instead of overwriting silently.
 - [ ] Field notes: quick append works, history restore asks for confirmation, errors are recoverable, and an unavailable host route shows a clear message.
 - [ ] AI tool: in a new session `EADDRINUSE` returns the matching lesson; a verified append appears in both `lessons.md` and the UI; requests still require DSH authentication.
+- [ ] Publish: Dry Run is read-only and returns a plan with warnings; an empty or wrong phrase keeps publish locked; a full test-repository run produces a verified Release, market index and installation.
 
 ## Releasing
 
+The project's own release can still use the manual checks below, or be handed to the studio's Publish tab:
+
 1. Bump the version and `FORGE_VERSION`; update locale/docs/changelog and `publishTimestamp`.
-2. Commit the source. Keep the worktree clean except `index.json`.
+2. Commit the source, leaving a clean worktree except for a later `index.json`.
 3. Run `npm run market:index`; it pins the current HEAD source commit.
 4. Commit `index.json` and push `main`.
 5. Run `npm run release:check`; publish the tarball and `dist/release-manifest.json` in a GitHub Release.

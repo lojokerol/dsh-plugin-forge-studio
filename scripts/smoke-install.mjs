@@ -24,7 +24,7 @@ try {
   });
   if (install.status !== 0) throw new Error(`npm install failed:\n${install.stderr || install.stdout}`);
   const installed = join(temp, 'node_modules', manifest.name);
-  for (const rel of ['index.js', 'client.js', 'lessons.seed.md', 'cordis.patch.yml', 'icon.svg', 'persona-prefix.md', 'locale/zh.json', 'locale/en.json', 'docs/DETAIL.zh.md', 'docs/DETAIL.md', 'README.md', 'README.en.md', 'LICENSE', 'CHANGELOG.md']) {
+  for (const rel of ['index.js', 'publisher.js', 'client.js', 'lessons.seed.md', 'cordis.patch.yml', 'icon.svg', 'persona-prefix.md', 'locale/zh.json', 'locale/en.json', 'docs/DETAIL.zh.md', 'docs/DETAIL.md', 'README.md', 'README.en.md', 'LICENSE', 'CHANGELOG.md']) {
     if (!existsSync(join(installed, rel))) throw new Error(`installed package is missing ${rel}`);
   }
   const host = await import(`${pathToFileURL(join(installed, 'index.js')).href}?t=${Date.now()}`);
@@ -34,6 +34,7 @@ try {
   const client = readFileSync(join(installed, 'client.js'), 'utf8');
   if (!client.includes(`const PACKAGE_NAME = '${manifest.name}';`)) throw new Error('installed client slot key differs from package name');
   if (!host.createLessonStore || !host.forgeToolDefinition) throw new Error('installed host entry lacks v3 field-notes exports');
+  if (!host.createPublisher || !host.publisherToolDefinition) throw new Error('installed host entry lacks v3.1 release pipeline exports');
   const notesDir = join(temp, 'installed-notes');
   const store = host.createLessonStore({ dir: notesDir, seedFile: join(installed, 'lessons.seed.md') });
   const before = await store.getState();
@@ -43,9 +44,13 @@ try {
   const tool = host.forgeToolDefinition(store);
   const excerpt = await tool.execute({ action: 'read', query: '种子文件', limit: 2 });
   if (!excerpt.ok || !excerpt.message.includes('匹配：种子文件')) throw new Error('installed field-notes tool could not read the handbook');
+  const publisher = host.createPublisher({ run: async () => { throw new Error('smoke must not execute external commands'); } });
+  const publishTool = host.publisherToolDefinition(publisher);
+  if (publishTool.name !== 'plugin_forge_publish' || typeof publisher.dryRun !== 'function' || typeof publisher.confirm !== 'function') throw new Error('installed publisher API has unexpected shape');
   console.log(`Install smoke: PASS — ${manifest.name}@${manifest.version} installed from tarball into a clean project`);
   console.log(`  installed bytes: ${readFileSync(tarball).length}; host exports: name=${host.name}, apply=${typeof host.apply}`);
   console.log(`  field notes: ${before.lessonCount} seeds, ${recorded.lessonCount} lessons after append, tool=${tool.name}`);
+  console.log(`  release: export=${typeof publisher.dryRun}, confirmation tool=${publishTool.name}`);
 } finally {
   if (!process.env.FORGE_KEEP_SMOKE_DIR) rmSync(temp, { recursive: true, force: true });
   else console.log(`  kept temp project: ${temp}`);

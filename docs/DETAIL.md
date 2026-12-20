@@ -1,14 +1,14 @@
-# DSH Plugin Forge Studio 3.0
+# DSH Plugin Forge Studio 3.1
 
 > Turn “I have a plugin idea” into a brief that is clear, buildable and provable.
 
-**DSH Plugin Forge** is a specialist preset for DSH plugin development and a local studio embedded in the plugin configuration page. It gathers the easiest parts of plugin work to lose into one flow: **frame the goal → shape the brief → prove it live → deliver by checklist → leave reusable field notes**. The first half helps you ask better questions; the second helps you hand over real evidence; the last lets hard-won lessons become something both you and your AI can find next time.
+**DSH Plugin Forge** is a specialist preset for DSH plugin development and a local studio embedded in the plugin configuration page. It gathers the easiest parts of plugin work to lose into one flow: **frame the goal → shape the brief → prove it live → deliver by checklist → publish automatically → leave reusable field notes**. The first half helps you ask better questions; the second helps you hand over real evidence and ship the finished project to GitHub and the DSH market; the last lets hard-won lessons become something both you and your AI can find next time.
 
-Version `3.0.0` · local-first · bilingual · light/dark theme aware · never patches the DSH host. This release adds a fourth Field notes view, a local Markdown handbook with history snapshots, a same-origin field-notes API and the `plugin_forge_lessons` agent tool.
+Version `3.1.0` · local-first · bilingual · light/dark theme aware · never patches the DSH host. This release adds a fifth Publish view: a seven-step release pipeline for any suitable plugin project, read-only Dry Run, an exact second-confirmation phrase, job progress and failure-localisation, plus the `plugin_forge_publish` agent tool.
 
 ---
 
-## One studio, four focused views
+## One studio, five focused views
 
 | View | What you do here | Highlights |
 | --- | --- | --- |
@@ -16,8 +16,9 @@ Version `3.0.0` · local-first · bilingual · light/dark theme aware · never p
 | **② Blueprints** | Start from one of four proven routes | Full-text keyword search, shape filters, saved-only view, one-click load, all content in English and Chinese |
 | **③ Checklist** | Confirm the hand-off points and leave a shareable record | Four groups / twelve checks, per-group select & clear, progress, two-step clear confirmation, copy/download report |
 | **④ Field notes** | Keep hard-won practices findable next time | Nine starter lessons, Markdown editing and safe preview, structured quick append, conflict protection, eight snapshots with restore and AI keyword retrieval |
+| **⑤ Publish** | Ship any finished plugin project to GitHub and the DSH market | Read-only Dry Run preflight, version/sensitive-file/repository checks, `npm pack` + SHA-256, repo/commit/push, tag and Release, market index, live step state and a locked confirmation action |
 
-The views are connected. Loading a blueprint fills the composer; drafts and favourites persist locally; the checklist saves evidence and exports a Markdown report; after delivery you append the verified lesson to the handbook so both people and agents can retrieve it before the next build.
+The views are connected. Loading a blueprint fills the composer; drafts and favourites persist locally; the checklist saves evidence and exports a Markdown report; after confirmation the Publish view chains validation, versioning, packing, pushing, Release and market indexing into an auditable job; after delivery you append the verified lesson to the handbook so both people and agents can retrieve it before the next build. Prerequisites, steps, artifacts and failure handling are covered in the [publishing guide](PUBLISHING.en.md).
 
 ---
 
@@ -97,7 +98,7 @@ Search the whole blueprint in either language: title, lead, complexity, key ques
 
 The studio uses DSH semantic theme tokens for surfaces, borders, text, muted copy and focus rings, so it follows light or dark themes instead of hard-coding one palette. Cyan, violet, pink and amber are reserved for the emblem illustration, orbit glow and accents.
 
-- **Hierarchy** — title, four-step flow, four tabs, task area; decoration stays behind the controls.
+- **Hierarchy** — title, four-step flow, five tabs, task area; decoration stays behind the controls.
 - **Keyboard & screen readers** — tabs support arrows, Home and End; checklist items use `role="checkbox"` and `aria-checked`; the ring exposes progressbar values; saved and filter toggles maintain `aria-pressed`; status messages use `aria-live`.
 - **Responsive** — two-column blueprints and a side checklist on wide screens; two-column flow and compact summary on medium; single-column controls that wrap instead of overflow on narrow screens.
 - **Calm motion** — halo, orbit and card lift serve hierarchy only. With reduced motion enabled, animation and transitions become effectively static.
@@ -171,8 +172,8 @@ npm test
 npm run test:lessons
 ```
 
-After changing the source, reload the plugin from DSH’s Plugins page. Then exercise all four views: brief editing, copy/download; blueprint search, shape filter, favourite and load; checklist ticks, group actions, two-step clear and report copy/download; field-notes editing, preview, save, quick append, history restore, conflict notice and agent retrieval. See [README.md](../README.md) for development and troubleshooting.
+After changing the source, reload the plugin from DSH’s Plugins page. Then exercise all five views: brief editing, copy/download; blueprint search, shape filter, favourite and load; checklist ticks, group actions, two-step clear and report copy/download; field-notes editing, preview, save, quick append, history restore, conflict notice and agent retrieval; publishing Dry Run, confirmation lock, job progress/results/errors and `plugin_forge_publish`. See [README.md](../README.md) for development and troubleshooting.
 
 ---
 
-**DSH Plugin Forge 3.0** — make the goal clear, gather the evidence, keep the lesson, then ship.
+**DSH Plugin Forge 3.1** — make the goal clear, gather the evidence, ship the release, keep the lesson.

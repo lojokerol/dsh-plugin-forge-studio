@@ -3,6 +3,29 @@
 All notable changes to DSH Plugin Forge Studio are documented here.
 The project follows [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] — 2026-12-21
+
+### Added
+
+- A fifth **Publish / 自动发布** view for any suitable DSH plugin project. It chains validation, versioning, `npm pack` with SHA-256 and release manifest, repository creation or reuse, commit/push, annotated tag plus GitHub Release asset upload, DSH market index generation/commit/push, and verification.
+- Read-only Dry Run preflight with a short-lived plan, content digest, exact second-confirmation phrase (`name@version`), sensitive-file blocking, existing tag/Release checks, dirty-worktree warnings and remote-write markers. Plans become `STALE_PLAN` when the project or parameters change, and only one publish job may run at a time.
+- `publisher.js`, a dependency-free release engine with an injectable command runner and 15-minute pending plans. It is exported as `dsh-plugin-forge-studio/publisher`.
+- Agent tool `plugin_forge_publish` (`dry_run` / `confirm` / `status` / `cancel`) and authenticated same-origin routes under `/api/plugin-forge/publish/*`, protected by `X-Plugin-Forge: 1`. The tool contract requires explicit user approval before exact confirmation and forbids bypassing Dry Run.
+- Live panel with target project/version/repository/visibility fields, plan summary and warnings, a locked phrase-confirmation action, seven-step progress, job history, error step and artifact/commit/Release/index links.
+- `docs/PUBLISHING.zh.md` and `docs/PUBLISHING.en.md`, plus `scripts/test-publisher.mjs` with 67 behaviour checks covering validation, read-only preflight, plan expiry/digest changes, confirmation, single-job mutex, step ordering, failure paths, routes and tool assembly.
+
+### Changed
+
+- Version surfaces report 3.1.0 / `v3.1`; metadata, READMEs, detail pages, market configuration and locale descriptions include the publishing workflow.
+- `npm test` now runs verification, field-notes checks and publisher checks. `smoke-install.mjs` also verifies the published artifact can import the release engine and that the tool is registered.
+- The browser half remains free of third-party UI dependencies and remote assets. Publishing uses local `git`, `gh` and `npm`; Dry Run only reads GitHub state, while real remote writes require explicit confirmation.
+- Every external command runs without a shell. On Windows, npm is launched directly through its bundled `npm-cli.js` (also when the host is Electron), so project paths with spaces or shell metacharacters are passed as literal arguments and Node no longer emits the `DEP0190` shell warning.
+
+### Preserved
+
+- The expert preset, composer, searchable blueprints, twelve-point checklist, local Markdown field notes, AI knowledge tool and all v2.1 release engineering.
+- Remote operations are never rolled back automatically after a later step fails; the job keeps generated artifacts, reports the failed step, and verifies final state rather than claiming success.
+
 ## [3.0.0] — 2026-12-20
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Plugin Forge Studio",
-    "description": "A release-ready expert preset and local studio for DSH plugin development and real-desktop CUA verification. Includes a brief builder, four searchable blueprints, a 12-point delivery checklist and exportable reports, plus an editable, restorable local Markdown field-notes handbook with AI retrieval. Bilingual, theme-aware and local-first.",
+    "description": "An expert preset and local studio for DSH plugin development and real-desktop CUA verification. Includes a brief builder, four searchable blueprints, a 12-point checklist with exportable reports, an editable local Markdown handbook with history snapshots, and an audited publish pipeline with read-only Dry Run, exact second confirmation, GitHub Release and DSH market indexing. Bilingual, theme-aware and local-first.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-plugin-forge-studio';
     const STORAGE_KEY = 'dsh.pluginForge.draft.v1';
     const MODULE_NAME = 'plugin-dev-forge';
-    const FORGE_VERSION = '3.0';
+    const FORGE_VERSION = '3.1';
     const API_BASE = '/api/plugin-forge';
     const inject = ['slots', 'locale'];
 
@@ -887,6 +887,7 @@ window.__ModuleLoader__.load({
       x: ['M6 6l12 12M18 6 6 18'],
       file: ['M6 3h8l4 4v14H6Z', 'M14 3v4h4'],
       copy: ['M9 9h11v11H9Z', 'M5 15V4h11'],
+      dot: ['M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5Z'],
     };
 
     function Icon({ name, size = 18, strokeWidth = 1.8, filled = false }) {
@@ -1551,6 +1552,9 @@ window.__ModuleLoader__.load({
       },
     };
 
+    Object.assign(ZH, { tabPublish: '自动发布' });
+    Object.assign(EN, { tabPublish: 'Publish' });
+
     async function journalRequest(path, options = {}) {
       const method = options.method || 'GET';
       const headers = { Accept: 'application/json' };
@@ -2012,6 +2016,496 @@ window.__ModuleLoader__.load({
     }
 
     // ────────────────────────────────────────────────────────────────────────
+    // 9b. Release studio: Dry Run → explicit phrase → audited job
+    // ────────────────────────────────────────────────────────────────────────
+
+    const PUBLISHER_TEXT = {
+      zh: {
+        kicker: 'RELEASE PIPELINE · 自动发布', title: '从工作桌，到 DSH 市集。',
+        lead: '把刚做好的插件变成一个可安装、可检索的发布版本：先只读预检，再逐字确认，最后逐步执行并留下结果。',
+        badgeDry: '只读预检', badgeConfirm: '短语二次确认', badgeAudit: '逐步留证',
+        stages: ['校验', '版本', '打包', '推送', 'Release', '市集', '核对'],
+        formTitle: '选择要发布的项目', formLead: 'Dry Run 只读取项目与 GitHub 状态并生成计划，不写版本、不打包、不创建仓库，也不推送任何内容。',
+        dirLabel: '项目目录（绝对路径）', dirPlaceholder: '例如 D:\\Projects\\my-dsh-plugin',
+        dirHint: '指向包含 package.json 的项目根目录；全新目录会计划 git init，已有仓库会复用 origin。',
+        versionLabel: '版本策略', versionHint: 'patch / minor / major，或精确 SemVer（如 1.2.0）',
+        repoLabel: 'GitHub 仓库（可选）', repoPlaceholder: '留空则使用「包名」或 owner/包名',
+        visibilityLabel: '新仓库可见性', public: '公开', private: '私有',
+        dry: '运行 Dry Run', planning: '正在做只读预检…', dryFoot: '不写 package.json · 不生成产物 · 不执行远端写入',
+        dirRequired: '请先填写要发布的项目目录。',
+        loadFail: '暂时读不到发布状态；请确认插件工坊后端已加载。', genericError: '请求未完成',
+        planTitle: '发布计划', planFor: '计划已就绪，尚未改动任何文件。',
+        planId: '计划 ID', expires: '有效期至', stepLocal: '本机', stepRemote: '远端写入',
+        package: '发布目标', repo: 'GitHub 仓库', branch: '分支 / 标签', repoNew: '将创建新仓库', repoExisting: '复用已有仓库', repoLocalNew: '尚未连接 GitHub',
+        artifacts: '产物目录', market: '市集索引', rawIndex: 'Raw 索引地址', indexAction: { create: '新建', overwrite: '覆盖' },
+        warnings: '发布前请留意', stepsTitle: '将按顺序执行', confirmTitle: '二次确认',
+        confirmLead: '逐字输入下方短语，确认你了解将写入版本、推送代码、创建公开或私有 Release 以及提交市集索引。',
+        phrase: '确认短语', copy: '复制', copied: '已复制确认短语', copyFail: '复制失败，请手动选中短语',
+        confirmLabel: '输入确认短语', confirmPlaceholder: '在这里逐字输入…', mismatch: '与确认短语不一致，发布按钮保持锁定。',
+        confirm: '确认并开始发布', confirming: '正在启动发布任务…', cancel: '放弃计划',
+        exactOk: '短语一致，可以确认发布。', confirmStarted: '发布任务已启动；进度会自动刷新。', cancelled: '已放弃待确认计划，没有写入任何内容。',
+        trustTitle: '为什么可以放心点', trust1: 'Dry Run 只读：不初始化 Git、不改 package.json、不调用 npm pack。',
+        trust2: '确认短语与计划绑定：项目内容变了，旧计划会被后端作废。', trust3: '失败不假装成功：保留已完成步骤和产物，远端操作不自动回滚。',
+        rootLabel: '默认产物目录', jobsTitle: '发布任务', refresh: '刷新', noJobs: '还没有发布任务。先选择项目跑一次 Dry Run。',
+        noSelection: '从上方选择或创建一个发布计划。', jobDetail: '任务详情', selectedStatus: '状态',
+        status: { running: '发布中', completed: '已完成', failed: '失败' },
+        progress: '步骤进度', resultTitle: '发布完成', repoLink: '仓库地址', releaseLink: 'Release 页面', sourceCommit: '来源提交', indexCommit: '索引提交', tarball: 'Tarball', sha: 'SHA-256', rawUrl: '市集索引 URL',
+        failedTitle: '发布在途中失败', failedStep: '失败步骤', failedReason: '原因', keptArtifacts: '已生成的本地产物保留在', rollbackNote: '已完成的远端操作不会自动回滚；修正原因后重新生成 Dry Run 计划，再确认发布。',
+        detailUnavailable: '查看任务详情失败', time: '更新时间', stepDone: '完成', stepRunning: '进行中', stepFailed: '失败', stepPending: '等待', stepSkipped: '跳过',
+        inspect: '查看', jobId: '任务 ID', repoModeExisting: '已有仓库', repoModeNew: '新仓库', target: '目标',
+      },
+      en: {
+        kicker: 'RELEASE PIPELINE · AUTOMATED PUBLISH', title: 'From your workbench to the DSH market.',
+        lead: 'Turn a freshly built plugin into an installable, discoverable release: inspect read-only first, confirm word for word, then execute with a step-by-step audit trail.',
+        badgeDry: 'Read-only dry run', badgeConfirm: 'Explicit phrase gate', badgeAudit: 'Audited steps',
+        stages: ['Validate', 'Version', 'Pack', 'Push', 'Release', 'Index', 'Verify'],
+        formTitle: 'Choose the project to publish', formLead: 'Dry Run only reads the project and GitHub state. It does not bump versions, pack files, create repositories, or push anything.',
+        dirLabel: 'Project directory (absolute path)', dirPlaceholder: 'e.g. D:\\Projects\\my-dsh-plugin',
+        dirHint: 'Point at the project root containing package.json. A fresh folder plans git init; an existing repo reuses origin.',
+        versionLabel: 'Version strategy', versionHint: 'patch / minor / major, or an exact SemVer such as 1.2.0',
+        repoLabel: 'GitHub repository (optional)', repoPlaceholder: 'Blank uses the package name or owner/name',
+        visibilityLabel: 'New repository visibility', public: 'Public', private: 'Private',
+        dry: 'Run Dry Run', planning: 'Running read-only checks…', dryFoot: 'No package.json writes · no artifacts · no remote mutations',
+        dirRequired: 'Enter the project directory to publish first.',
+        loadFail: 'Release status is unavailable right now. Check that the Forge host half is loaded.', genericError: 'Request failed',
+        planTitle: 'Release plan', planFor: 'Plan is ready. Nothing has been changed yet.',
+        planId: 'Plan ID', expires: 'Valid until', stepLocal: 'Local', stepRemote: 'Remote write',
+        package: 'Release target', repo: 'GitHub repository', branch: 'Branch / tag', repoNew: 'Create a new repository', repoExisting: 'Reuse existing repository', repoLocalNew: 'Not connected to GitHub yet',
+        artifacts: 'Artifact directory', market: 'Market index', rawIndex: 'Raw index URL', indexAction: { create: 'Create', overwrite: 'Overwrite' },
+        warnings: 'Review before publishing', stepsTitle: 'What will run, in order', confirmTitle: 'Explicit confirmation',
+        confirmLead: 'Type the phrase below exactly. This confirms that versions will be written, code pushed, a public or private Release created, and the market index committed.',
+        phrase: 'Confirmation phrase', copy: 'Copy', copied: 'Confirmation phrase copied', copyFail: 'Copy failed — select the phrase manually',
+        confirmLabel: 'Type the confirmation phrase', confirmPlaceholder: 'Type it here, exactly…', mismatch: 'The phrase does not match yet; publishing stays locked.',
+        confirm: 'Confirm and start publishing', confirming: 'Starting release job…', cancel: 'Discard plan',
+        exactOk: 'Phrase matches — you can confirm the release.', confirmStarted: 'Release job started. Progress refreshes automatically.', cancelled: 'Pending plan discarded. Nothing was written.',
+        trustTitle: 'Why this is safe to try', trust1: 'Dry Run is read-only: no Git init, no package.json edits, no npm pack.',
+        trust2: 'The phrase is bound to the plan: backend invalidates it if project contents change.', trust3: 'No false success: completed steps and artifacts stay visible; remote writes are never silently rolled back.',
+        rootLabel: 'Default artifact directory', jobsTitle: 'Release jobs', refresh: 'Refresh', noJobs: 'No release jobs yet. Pick a project and run a Dry Run.',
+        noSelection: 'Create or inspect a release plan above.', jobDetail: 'Job details', selectedStatus: 'Status',
+        status: { running: 'Running', completed: 'Completed', failed: 'Failed' },
+        progress: 'Step progress', resultTitle: 'Release completed', repoLink: 'Repository', releaseLink: 'Release page', sourceCommit: 'Source commit', indexCommit: 'Index commit', tarball: 'Tarball', sha: 'SHA-256', rawUrl: 'Market index URL',
+        failedTitle: 'Release failed on the way', failedStep: 'Failed step', failedReason: 'Reason', keptArtifacts: 'Generated local artifacts are kept at', rollbackNote: 'Completed remote actions are not rolled back automatically. Fix the cause, generate a fresh Dry Run plan, then confirm again.',
+        detailUnavailable: 'Could not load job details', time: 'Updated', stepDone: 'Done', stepRunning: 'Running', stepFailed: 'Failed', stepPending: 'Pending', stepSkipped: 'Skipped',
+        inspect: 'View', jobId: 'Job ID', repoModeExisting: 'Existing repo', repoModeNew: 'New repo', target: 'Target',
+      },
+    };
+
+    function pubTime(iso, lang) {
+      try {
+        return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+        }).format(new Date(iso));
+      } catch {
+        return String(iso || '').slice(0, 19).replace('T', ' ');
+      }
+    }
+
+    function Publisher({ lang }) {
+      const C = PUBLISHER_TEXT[lang] || PUBLISHER_TEXT.zh;
+      const [dir, setDir] = useState('');
+      const [version, setVersion] = useState('patch');
+      const [repo, setRepo] = useState('');
+      const [visibility, setVisibility] = useState('public');
+      const [defaults, setDefaults] = useState({ releasesRoot: '', version: 'patch', visibility: 'public' });
+      const [plan, setPlan] = useState(null);
+      const [confirmText, setConfirmText] = useState('');
+      const [planning, setPlanning] = useState(false);
+      const [confirming, setConfirming] = useState(false);
+      const [error, setError] = useState(null);
+      const [notice, setNotice] = useState('');
+      const [jobs, setJobs] = useState([]);
+      const [activeJob, setActiveJob] = useState(null);
+      const [inspectId, setInspectId] = useState('');
+      const [pollError, setPollError] = useState('');
+
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          try {
+            const data = await journalRequest('/publish/jobs');
+            if (!alive) return;
+            setJobs(data.jobs || []);
+            if (data.defaults) setDefaults(data.defaults);
+            if (data.activeJobId) {
+              const detail = await journalRequest('/publish/jobs/' + encodeURIComponent(data.activeJobId));
+              if (alive) setActiveJob(detail.job);
+            }
+          } catch (cause) {
+            if (alive) setError({ where: 'load', code: cause.code || 'HTTP', message: C.loadFail });
+          }
+        })();
+        return () => { alive = false; };
+      }, []);
+
+      useEffect(() => {
+        if (!activeJob || activeJob.status !== 'running') return undefined;
+        const id = activeJob.id;
+        let alive = true;
+        const timer = window.setInterval(async () => {
+          try {
+            const detail = await journalRequest('/publish/jobs/' + encodeURIComponent(id));
+            if (!alive) return;
+            setActiveJob(detail.job);
+            setPollError('');
+            if (detail.job.status !== 'running') {
+              window.clearInterval(timer);
+              try {
+                const listed = await journalRequest('/publish/jobs');
+                if (alive) {
+                  setJobs(listed.jobs || []);
+                  if (listed.defaults) setDefaults(listed.defaults);
+                }
+              } catch (ignored) { /* detail already gives the final result */ }
+            }
+          } catch (cause) {
+            if (alive) {
+              setPollError(cause.message || C.genericError);
+              window.clearInterval(timer);
+            }
+          }
+        }, 900);
+        return () => { alive = false; window.clearInterval(timer); };
+      }, [activeJob && activeJob.id, activeJob && activeJob.status]);
+
+      const refreshJobs = async () => {
+        try {
+          const listed = await journalRequest('/publish/jobs');
+          setJobs(listed.jobs || []);
+          if (listed.defaults) setDefaults(listed.defaults);
+        } catch (cause) {
+          setError({ where: 'jobs', code: cause.code || 'HTTP', message: cause.message || C.genericError });
+        }
+      };
+
+      const inspectJob = async (id) => {
+        setInspectId(id); setError(null); setPollError('');
+        try {
+          const detail = await journalRequest('/publish/jobs/' + encodeURIComponent(id));
+          setActiveJob(detail.job);
+        } catch (cause) {
+          setError({ where: 'detail', code: cause.code || 'HTTP', message: (cause.message || C.genericError) + ' · ' + C.detailUnavailable });
+        } finally {
+          setInspectId('');
+        }
+      };
+
+      const runDry = async () => {
+        if (!dir.trim()) {
+          setError({ where: 'plan', code: 'DIR_REQUIRED', message: C.dirRequired });
+          return;
+        }
+        setPlanning(true); setError(null); setNotice(''); setPlan(null); setConfirmText('');
+        try {
+          const body = { dir: dir.trim(), version: version.trim() || 'patch', visibility };
+          if (repo.trim()) body.repo = repo.trim();
+          const data = await journalRequest('/publish/dry-run', { method: 'POST', body });
+          setPlan(data);
+        } catch (cause) {
+          setError({ where: 'plan', code: cause.code || 'ERROR', message: cause.message || C.genericError });
+        } finally {
+          setPlanning(false);
+        }
+      };
+
+      const confirmPublish = async () => {
+        if (!plan || confirmText !== plan.release.confirmation) return;
+        setConfirming(true); setError(null); setNotice('');
+        try {
+          const data = await journalRequest('/publish/confirm', {
+            method: 'POST', body: { planId: plan.planId, confirmation: confirmText },
+          });
+          setActiveJob(data.job);
+          setPlan(null); setConfirmText('');
+          setNotice(C.confirmStarted);
+          await refreshJobs();
+        } catch (cause) {
+          setError({ where: 'confirm', code: cause.code || 'ERROR', message: cause.message || C.genericError });
+          if (cause.code === 'STALE_PLAN' || cause.code === 'PLAN_NOT_FOUND' || cause.code === 'CONFIRMATION_MISMATCH') {
+            if (cause.code !== 'CONFIRMATION_MISMATCH') { setPlan(null); setConfirmText(''); }
+          }
+        } finally {
+          setConfirming(false);
+        }
+      };
+
+      const discardPlan = async () => {
+        if (!plan) return;
+        try {
+          await journalRequest('/publish/cancel', { method: 'POST', body: { planId: plan.planId } });
+          setNotice(C.cancelled);
+        } catch (cause) {
+          setError({ where: 'cancel', code: cause.code || 'ERROR', message: cause.message || C.genericError });
+        }
+        setPlan(null); setConfirmText('');
+      };
+
+      const copyPhrase = async () => {
+        try {
+          await navigator.clipboard.writeText(plan.release.confirmation);
+          setNotice(C.copied);
+        } catch (cause) {
+          setNotice(C.copyFail);
+        }
+      };
+
+      const phraseMatches = Boolean(plan && confirmText === plan.release.confirmation);
+      const running = activeJob && activeJob.status === 'running';
+      const doneCount = activeJob && Array.isArray(activeJob.steps) ? activeJob.steps.filter((step) => step.status === 'done').length : 0;
+      const totalSteps = activeJob && Array.isArray(activeJob.steps) ? activeJob.steps.length : 0;
+      const stages = activeJob && Array.isArray(activeJob.steps) && activeJob.steps.length
+        ? activeJob.steps.map((step) => ({ id: step.id, status: step.status }))
+        : ['validate', 'version', 'pack', 'git', 'release', 'index', 'verify'].map((id, index) => ({
+            id, status: running ? (index === 0 ? 'running' : 'pending') : 'pending',
+          }));
+
+      const stepState = (step) => {
+        if (!step || !step.status) return C.stepPending;
+        return { done: C.stepDone, running: C.stepRunning, failed: C.stepFailed, pending: C.stepPending, skipped: C.stepSkipped }[step.status] || step.status;
+      };
+      const statusLabel = activeJob ? (C.status[activeJob.status] || activeJob.status) : '';
+      const stepIcon = (status) => (status === 'done' ? 'check' : status === 'failed' ? 'x' : status === 'running' ? 'clock' : 'dot');
+
+      return h('div', { className: 'pf-pub pf-panel', id: 'pf-panel-publish', role: 'tabpanel', 'aria-labelledby': 'pf-tab-publish' },
+        h('section', { className: 'pf-pub-head' },
+          h('div', { className: 'pf-pub-head-copy' },
+            h('p', { className: 'pf-eyebrow' }, C.kicker),
+            h('h3', { className: 'pf-pub-title' }, C.title),
+            h('p', { className: 'pf-pub-lead' }, C.lead),
+            h('div', { className: 'pf-pub-badges' },
+              h('span', null, h(Icon, { name: 'scan', size: 12 }), C.badgeDry),
+              h('span', null, h(Icon, { name: 'shield', size: 12 }), C.badgeConfirm),
+              h('span', null, h(Icon, { name: 'file', size: 12 }), C.badgeAudit),
+            ),
+          ),
+          h('div', { className: 'pf-pub-orb', 'aria-hidden': 'true' },
+            h('span', null, h(Icon, { name: 'rocket', size: 46, strokeWidth: 1.4 })),
+            h('i', null), h('b', null), h('em', null),
+          ),
+        ),
+
+        h('div', { className: 'pf-pub-rail', role: 'group', 'aria-label': C.stepsTitle },
+          stages.map((stage, index) => h('div', {
+            key: stage.id, className: 'pf-pub-rail-step', 'data-state': stage.status,
+          },
+            h('span', { className: 'pf-pub-rail-node' }, h(Icon, { name: stepIcon(stage.status), size: 13, strokeWidth: 2 })),
+            h('span', { className: 'pf-pub-rail-copy' }, h('em', null, String(index + 1).padStart(2, '0')), h('strong', null, C.stages[index])),
+            index < stages.length - 1 ? h('i', { className: 'pf-pub-rail-link', 'aria-hidden': 'true' }) : null,
+          )),
+        ),
+
+        error ? h('div', { className: 'pf-pub-alert', role: 'alert', 'data-where': error.where },
+          h(Icon, { name: 'alert', size: 16 }),
+          h('div', null, h('strong', null, error.code ? error.code + ' · ' : ''), h('span', null, error.message)),
+        ) : null,
+        notice ? h('div', { className: 'pf-pub-notice', role: 'status' }, h(Icon, { name: 'check', size: 14 }), h('span', null, notice)) : null,
+
+        h('div', { className: 'pf-pub-grid' },
+          h('div', { className: 'pf-pub-main' },
+            h('section', { className: 'pf-card pf-pub-form' },
+              h('div', { className: 'pf-pub-section-head' },
+                h('div', null, h('h4', null, C.formTitle), h('p', null, C.formLead)),
+                h('span', { className: 'pf-pub-step-no' }, '01'),
+              ),
+              h('div', { className: 'pf-pub-fields' },
+                h('label', { className: 'pf-pub-field pf-pub-wide' },
+                  h('span', { className: 'pf-pub-label' }, C.dirLabel),
+                  h('input', {
+                    id: 'pf-pub-dir', className: 'pf-pub-input', type: 'text', value: dir, spellCheck: false, autoComplete: 'off',
+                    placeholder: C.dirPlaceholder, onChange: (event) => { setDir(event.target.value); setError(null); setNotice(''); },
+                  }),
+                  h('small', null, C.dirHint),
+                ),
+                h('label', { className: 'pf-pub-field' },
+                  h('span', { className: 'pf-pub-label' }, C.versionLabel),
+                  h('input', {
+                    className: 'pf-pub-input', type: 'text', value: version, list: 'pf-pub-versions', spellCheck: false, autoComplete: 'off',
+                    onChange: (event) => { setVersion(event.target.value); setError(null); setNotice(''); },
+                  }),
+                  h('datalist', { id: 'pf-pub-versions' }, ['patch', 'minor', 'major'].map((value) => h('option', { key: value, value }))),
+                  h('small', null, C.versionHint),
+                ),
+                h('label', { className: 'pf-pub-field' },
+                  h('span', { className: 'pf-pub-label' }, C.repoLabel),
+                  h('input', {
+                    className: 'pf-pub-input', type: 'text', value: repo, spellCheck: false, autoComplete: 'off', placeholder: C.repoPlaceholder,
+                    onChange: (event) => { setRepo(event.target.value); setError(null); setNotice(''); },
+                  }),
+                  h('small', null, C.dirHint),
+                ),
+                h('div', { className: 'pf-pub-field' },
+                  h('span', { className: 'pf-pub-label' }, C.visibilityLabel),
+                  h('div', { className: 'pf-pub-segment', role: 'group', 'aria-label': C.visibilityLabel },
+                    ['public', 'private'].map((value) => h('button', {
+                      key: value, type: 'button', 'aria-pressed': visibility === value, className: 'pf-pub-seg',
+                      onClick: () => { setVisibility(value); setNotice(''); },
+                    }, h(Icon, { name: value === 'public' ? 'spark' : 'shield', size: 12 }), C[value])),
+                  ),
+                ),
+              ),
+              h('div', { className: 'pf-pub-form-foot' },
+                h('small', null, C.dryFoot),
+                h('button', { type: 'button', className: 'pf-btn-primary pf-pub-dry', disabled: planning || Boolean(confirming), onClick: runDry, 'aria-busy': planning },
+                  h(Icon, { name: planning ? 'clock' : 'scan', size: 15 }), planning ? C.planning : C.dry,
+                ),
+              ),
+            ),
+
+            plan ? h('section', { className: 'pf-card pf-pub-plan', 'aria-label': C.planTitle },
+              h('div', { className: 'pf-pub-plan-head' },
+                h('div', null, h('p', { className: 'pf-eyebrow' }, 'DRY RUN · PLAN READY'), h('h4', null, C.planTitle), h('p', null, C.planFor)),
+                h('div', { className: 'pf-pub-plan-id' }, h('span', null, C.planId), h('code', null, plan.planId)),
+              ),
+              h('div', { className: 'pf-pub-facts' },
+                h('div', { className: 'pf-pub-fact pf-pub-fact-accent' },
+                  h('span', null, C.package), h('strong', null, plan.project.name),
+                  h('div', { className: 'pf-pub-versions' }, h('code', null, 'v' + plan.project.currentVersion), h(Icon, { name: 'arrow', size: 13 }), h('code', null, 'v' + plan.project.targetVersion)),
+                ),
+                h('div', { className: 'pf-pub-fact' },
+                  h('span', null, C.repo), h('strong', null, plan.repo.full),
+                  h('div', { className: 'pf-pub-tags' },
+                    h('em', null, plan.repo.visibility === 'private' ? C.private : C.public),
+                    h('em', { 'data-tone': plan.repo.exists ? 'ok' : 'new' }, plan.repo.exists ? C.repoExisting : (plan.repo.hasRemote ? C.repoExisting : C.repoNew)),
+                  ),
+                ),
+                h('div', { className: 'pf-pub-fact' }, h('span', null, C.branch), h('strong', null, plan.git.branch + ' / ' + plan.release.tag)),
+                h('div', { className: 'pf-pub-fact' }, h('span', null, C.market), h('strong', null, plan.index.path + ' · ' + (C.indexAction[plan.index.action] || plan.index.action)),
+                  h('a', { href: plan.index.rawUrl, target: '_blank', rel: 'noopener noreferrer', className: 'pf-pub-url' }, plan.index.rawUrl),
+                ),
+              ),
+              plan.warnings && plan.warnings.length ? h('div', { className: 'pf-pub-warnings' },
+                h('strong', null, h(Icon, { name: 'alert', size: 14 }), C.warnings),
+                h('ul', null, plan.warnings.map((item, index) => h('li', { key: (item.code || 'warning') + index }, lang === 'en' ? (item.en || item.zh) : (item.zh || item.en)))),
+              ) : null,
+              h('div', { className: 'pf-pub-plan-cols' },
+                h('div', null,
+                  h('h5', null, C.stepsTitle),
+                  h('ol', { className: 'pf-pub-plan-steps' }, plan.steps.map((step, index) => h('li', { key: step.id },
+                    h('span', { className: 'pf-pub-step-dot' }, String(index + 1).padStart(2, '0')),
+                    h('span', { className: 'pf-pub-step-text' }, lang === 'en' ? (step.en || step.zh) : step.zh),
+                    step.risk === 'remote' ? h('em', { className: 'pf-pub-risk' }, h(Icon, { name: 'alert', size: 10 }), C.stepRemote) : h('em', { className: 'pf-pub-risk', 'data-local': 'true' }, C.stepLocal),
+                  ))),
+                ),
+                h('div', { className: 'pf-pub-artifacts' },
+                  h('span', null, C.artifacts), h('code', null, plan.release.artifactRoot),
+                  h('span', null, C.rawIndex), h('code', null, plan.rawUrl || plan.index.rawUrl),
+                  h('span', null, C.expires), h('strong', null, pubTime(plan.expiresAt, lang)),
+                ),
+              ),
+              h('div', { className: 'pf-pub-confirm', 'data-ready': phraseMatches },
+                h('div', { className: 'pf-pub-confirm-head' },
+                  h('div', null, h('p', { className: 'pf-eyebrow' }, 'TWO-STEP GATE · HUMAN CONFIRMATION'), h('h4', null, C.confirmTitle)),
+                  h('span', { className: 'pf-pub-lock' }, h(Icon, { name: phraseMatches ? 'shield' : 'clock', size: 13 }), phraseMatches ? 'READY' : 'LOCKED'),
+                ),
+                h('p', { className: 'pf-pub-confirm-lead' }, C.confirmLead),
+                h('div', { className: 'pf-pub-phrase-row' },
+                  h('span', null, C.phrase),
+                  h('code', { className: 'pf-pub-phrase', id: 'pf-pub-phrase' }, plan.release.confirmation),
+                  h('button', { type: 'button', className: 'pf-btn-quiet pf-pub-copy', onClick: copyPhrase }, h(Icon, { name: 'copy', size: 13 }), C.copy),
+                  h('span', { className: 'pf-pub-confirm-state', 'data-ready': phraseMatches }, phraseMatches ? h(Icon, { name: 'check', size: 13 }) : null, phraseMatches ? C.exactOk : C.mismatch),
+                ),
+                h('label', { className: 'pf-pub-confirm-field' },
+                  h('span', null, C.confirmLabel),
+                  h('input', {
+                    type: 'text', className: 'pf-pub-input pf-pub-confirm-input', value: confirmText, spellCheck: false, autoComplete: 'off',
+                    placeholder: C.confirmPlaceholder, 'aria-invalid': confirmText.length > 0 && !phraseMatches,
+                    onChange: (event) => { setConfirmText(event.target.value); setError(null); },
+                    onKeyDown: (event) => { if (event.key === 'Enter' && phraseMatches && !confirming && !running) confirmPublish(); },
+                  }),
+                ),
+                h('div', { className: 'pf-pub-confirm-actions' },
+                  h('button', { type: 'button', className: 'pf-btn-quiet', onClick: discardPlan, disabled: confirming }, C.cancel),
+                  h('button', {
+                    type: 'button', className: 'pf-pub-go', onClick: confirmPublish, disabled: !phraseMatches || confirming || Boolean(running), 'aria-busy': confirming,
+                  }, h(Icon, { name: 'rocket', size: 15 }), confirming ? C.confirming : C.confirm),
+                ),
+              ),
+            ) : null,
+          ),
+
+          h('aside', { className: 'pf-pub-side' },
+            h('section', { className: 'pf-card pf-pub-trust' },
+              h('h4', null, h(Icon, { name: 'shield', size: 15 }), C.trustTitle),
+              h('ol', null,
+                [C.trust1, C.trust2, C.trust3].map((text, index) => h('li', { key: index }, h('span', null, String(index + 1).padStart(2, '0')), h('p', null, text))),
+              ),
+              h('div', { className: 'pf-pub-root' }, h('span', null, C.rootLabel), h('code', null, defaults.releasesRoot || '—')),
+            ),
+            h('section', { className: 'pf-card pf-pub-jobs' },
+              h('div', { className: 'pf-pub-jobs-head' }, h('h4', null, h(Icon, { name: 'clock', size: 15 }), C.jobsTitle),
+                h('button', { type: 'button', className: 'pf-btn-quiet', onClick: refreshJobs }, h(Icon, { name: 'reset', size: 12 }), C.refresh),
+              ),
+              !jobs.length ? h('p', { className: 'pf-pub-empty' }, C.noJobs) : h('div', { className: 'pf-pub-job-list' }, jobs.slice(0, 6).map((job) => {
+                const selected = activeJob && activeJob.id === job.id;
+                return h('button', {
+                  key: job.id, type: 'button', className: 'pf-pub-job-item', 'data-status': job.status, 'data-selected': selected,
+                  onClick: () => inspectJob(job.id), disabled: inspectId === job.id,
+                },
+                  h('span', { className: 'pf-pub-job-status' }, h(Icon, { name: job.status === 'completed' ? 'check' : job.status === 'failed' ? 'x' : 'clock', size: 12 })),
+                  h('span', { className: 'pf-pub-job-copy' },
+                    h('strong', null, job.project.name), h('small', null, 'v' + job.project.targetVersion + ' → ' + job.repo.full),
+                    h('small', null, (C.status[job.status] || job.status) + ' · ' + pubTime(job.updatedAt, lang)),
+                  ),
+                  h('span', { className: 'pf-pub-job-action' }, inspectId === job.id ? '…' : C.inspect, h(Icon, { name: 'arrow', size: 11 })),
+                );
+              })),
+            ),
+          ),
+        ),
+
+        activeJob ? h('section', { className: 'pf-card pf-pub-job', 'data-status': activeJob.status, 'aria-label': C.jobDetail },
+          h('div', { className: 'pf-pub-job-head' },
+            h('div', null,
+              h('p', { className: 'pf-eyebrow' }, C.jobDetail + ' · ' + activeJob.id),
+              h('h4', null, activeJob.project.name + ' ', h('span', null, 'v' + activeJob.project.targetVersion), h('em', null, '→ ' + activeJob.repo.full)),
+              h('p', { className: 'pf-pub-job-meta' }, C.time + ' ' + pubTime(activeJob.updatedAt, lang)),
+            ),
+            h('span', { className: 'pf-pub-status', 'data-status': activeJob.status },
+              h(Icon, { name: activeJob.status === 'completed' ? 'check' : activeJob.status === 'failed' ? 'x' : 'clock', size: 14 }), statusLabel,
+            ),
+          ),
+          pollError ? h('div', { className: 'pf-pub-alert', role: 'alert' }, h(Icon, { name: 'alert', size: 15 }), h('span', null, pollError)) : null,
+          h('div', { className: 'pf-pub-progress-row' },
+            h('span', null, C.progress), h('strong', null, doneCount + ' / ' + totalSteps),
+            h('div', { className: 'pf-pub-progress', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': totalSteps || 1, 'aria-valuenow': doneCount },
+              h('i', { style: { width: Math.round((doneCount / Math.max(1, totalSteps)) * 100) + '%' } }),
+            ),
+          ),
+          h('ol', { className: 'pf-pub-run-steps' }, (activeJob.steps || []).map((step, index) => h('li', {
+            key: step.id || index, 'data-state': step.status || 'pending',
+          },
+            h('span', { className: 'pf-pub-run-icon' }, h(Icon, { name: stepIcon(step.status || 'pending'), size: 13, strokeWidth: 2 })),
+            h('span', { className: 'pf-pub-run-copy' },
+              h('strong', null, lang === 'en' ? (step.en || step.zh) : step.zh),
+              step.detail ? h('small', null, step.detail) : null,
+            ),
+            h('em', null, stepState(step)),
+          ))),
+          activeJob.status === 'completed' && activeJob.result?.ok ? h('div', { className: 'pf-pub-result' },
+            h('div', { className: 'pf-pub-result-title' }, h('span', null, h(Icon, { name: 'spark', size: 16 })), h('strong', null, C.resultTitle), h('code', null, activeJob.result.releaseUrl)),
+            h('div', { className: 'pf-pub-result-grid' },
+              h('div', null, h('span', null, C.repoLink), h('a', { href: activeJob.result.repositoryUrl, target: '_blank', rel: 'noopener noreferrer' }, activeJob.result.repositoryUrl)),
+              h('div', null, h('span', null, C.releaseLink), h('a', { href: activeJob.result.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, activeJob.result.releaseUrl)),
+              h('div', null, h('span', null, C.rawUrl), h('a', { href: activeJob.result.rawIndexUrl, target: '_blank', rel: 'noopener noreferrer' }, activeJob.result.rawIndexUrl)),
+              h('div', null, h('span', null, C.sourceCommit), h('code', null, String(activeJob.result.sourceCommit || '').slice(0, 12))),
+              h('div', null, h('span', null, C.indexCommit), h('code', null, String(activeJob.result.indexCommit || '').slice(0, 12))),
+              h('div', null, h('span', null, C.sha), h('code', { className: 'pf-pub-hash' }, activeJob.result.artifacts?.sha256 || '—')),
+              h('div', { className: 'pf-pub-result-wide' }, h('span', null, C.tarball), h('code', null, activeJob.result.artifacts?.tarball || '—')),
+            ),
+          ) : null,
+          activeJob.status === 'failed' ? h('div', { className: 'pf-pub-failure' },
+            h('strong', null, h(Icon, { name: 'alert', size: 15 }), C.failedTitle),
+            h('dl', null,
+              h('dt', null, C.failedStep), h('dd', null, activeJob.error?.step || activeJob.phase || '—'),
+              h('dt', null, C.failedReason), h('dd', null, activeJob.error?.message || C.genericError),
+            ),
+            activeJob.artifacts?.directory ? h('p', null, C.keptArtifacts + '：', h('code', null, activeJob.artifacts.directory)) : null,
+            h('p', null, C.rollbackNote),
+          ) : null,
+        ) : (!plan && !error ? h('div', { className: 'pf-pub-empty-hero' }, h(Icon, { name: 'rocket', size: 19 }), h('span', null, C.noSelection)) : null),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
     // 10. Root panel: tabs, persistence, notices
     // ────────────────────────────────────────────────────────────────────────
 
@@ -2020,6 +2514,7 @@ window.__ModuleLoader__.load({
       { id: 'blueprints', icon: 'book', label: 'tabBlueprints', badge: '04' },
       { id: 'audit', icon: 'shield', label: 'tabAudit' },
       { id: 'journal', icon: 'file', label: 'tabJournal' },
+      { id: 'publish', icon: 'rocket', label: 'tabPublish' },
     ];
 
     function ForgePanel({ t }) {
@@ -2109,7 +2604,7 @@ window.__ModuleLoader__.load({
       const checkedCount = CHECK_IDS.reduce((count, id) => count + (state.checks && state.checks[id] === true ? 1 : 0), 0);
 
       return h('section', { className: 'pf-shell', 'aria-label': t('heroKicker') },
-        h('style', null, CSS),
+        h('style', null, CSS + PUBLISHER_CSS),
         h('div', { className: 'pf-hero' },
           h('div', { className: 'pf-hero-copy' },
             h('div', { className: 'pf-kicker-row' },
@@ -2157,6 +2652,7 @@ window.__ModuleLoader__.load({
               tab.id === 'blueprints' ? h('span', { className: 'pf-tab-count' }, '04') : null,
               tab.id === 'audit' ? h('span', { className: 'pf-tab-count', 'data-nonzero': checkedCount > 0 }, checkedCount + '/' + CHECK_TOTAL) : null,
               tab.id === 'journal' ? h('span', { className: 'pf-tab-count' }, 'MD') : null,
+              tab.id === 'publish' ? h('span', { className: 'pf-tab-count', 'data-hot': true }, 'NEW') : null,
             );
           })),
           h('span', { className: 'pf-tab-note', 'aria-hidden': 'true' }, h('span', { className: 'pf-live-dot' }), 'FORGE / LOCAL STUDIO'),
@@ -2166,6 +2662,7 @@ window.__ModuleLoader__.load({
           state.tab === 'composer' ? h(Composer, { t, lang, state, update, resetComposer, notice, setNotice })
             : state.tab === 'blueprints' ? h(Blueprints, { t, lang, useBlueprint, favorites: state.favorites, onToggleFavorite: toggleFavorite })
               : state.tab === 'journal' ? h(Journal, { lang })
+                : state.tab === 'publish' ? h(Publisher, { lang })
                 : h(Checklist, { t, lang, state, toggleCheck, resetChecks, onToggleGroup: toggleGroup, notify: setReportNotice, notice: reportNotice }),
         ),
 
@@ -2748,6 +3245,255 @@ window.__ModuleLoader__.load({
 }
 @media (prefers-reduced-motion: reduce){
   .pf-journal *,.pf-journal *::before,.pf-journal *::after{animation:none !important;transition:none !important;}
+}
+`;
+
+    const PUBLISHER_CSS = `
+.pf-pub{display:flex;flex-direction:column;gap:14px;min-width:0;}
+.pf-pub *{min-width:0;}
+.pf-pub input{font-family:inherit;}
+.pf-pub h4,.pf-pub h5,.pf-pub p,.pf-pub ol,.pf-pub ul{margin:0;padding:0;}
+.pf-pub a{color:var(--pf-cyan);text-decoration:none;overflow-wrap:anywhere;}
+.pf-pub a:hover{text-decoration:underline;}
+.pf-pub-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:25px 28px;overflow:hidden;border:1px solid var(--pf-border-soft);border-radius:20px;background:radial-gradient(90% 150% at 90% 20%,color-mix(in srgb,var(--pf-cyan) 17%,transparent),transparent 56%),radial-gradient(80% 130% at 15% 120%,color-mix(in srgb,var(--pf-violet) 27%,transparent),transparent 62%),linear-gradient(125deg,color-mix(in srgb,var(--pf-panel2) 86%,var(--pf-violet)),var(--pf-panel) 60%);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 6%,transparent);}
+.pf-pub-head::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(color-mix(in srgb,var(--pf-ink) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--pf-ink) 5%,transparent) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(105deg,transparent 35%,#000);opacity:.55;}
+.pf-pub-head-copy{position:relative;z-index:1;max-width:740px;}
+.pf-pub-title{margin:9px 0 8px !important;font-size:clamp(24px,3.1vw,34px);font-weight:760;line-height:1.22;letter-spacing:-.025em;color:var(--pf-ink);}
+.pf-pub-lead{margin:0 0 14px !important;font-size:13px;line-height:1.8;color:color-mix(in srgb,var(--pf-ink) 76%,var(--pf-muted));}
+.pf-pub-badges{display:flex;flex-wrap:wrap;gap:7px;}
+.pf-pub-badges span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-panel) 60%,transparent);color:var(--pf-muted);font-size:10.5px;font-weight:560;}
+.pf-pub-badges svg{color:var(--pf-cyan);}
+.pf-pub-orb{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:132px;height:132px;margin-right:8px;border-radius:50%;color:#f4f7ff;border:1px solid color-mix(in srgb,var(--pf-cyan) 44%,transparent);background:radial-gradient(circle at 30% 24%,rgba(114,238,255,.48),transparent 40%),linear-gradient(140deg,rgba(107,98,255,.88),rgba(30,39,88,.9) 58%,rgba(22,185,223,.62));box-shadow:0 0 0 10px color-mix(in srgb,var(--pf-violet) 9%,transparent),0 0 0 22px color-mix(in srgb,var(--pf-cyan) 4%,transparent),0 24px 44px -18px rgba(7,11,35,.75);}
+.pf-pub-orb::before{content:"";position:absolute;inset:11px;border-radius:50%;border:1px dashed rgba(224,244,255,.42);}
+.pf-pub-orb svg{position:relative;z-index:1;transform:rotate(-8deg);filter:drop-shadow(0 6px 12px rgba(0,0,0,.26));}
+.pf-pub-orb i,.pf-pub-orb b,.pf-pub-orb em{position:absolute;border-radius:50%;pointer-events:none;}
+.pf-pub-orb i{width:8px;height:8px;top:12px;right:17px;background:#ffe39b;box-shadow:0 0 12px #ffd77a;}
+.pf-pub-orb b{width:5px;height:5px;left:8px;bottom:27px;background:#87f7ff;}
+.pf-pub-orb em{width:3px;height:3px;right:5px;bottom:39px;background:#ff9fd6;}
+.pf-pub-rail{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;padding:10px;border:1px solid var(--pf-border-soft);border-radius:17px;background:var(--pf-panel);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 4%,transparent);}
+.pf-pub-rail-step{position:relative;display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:11px;transition:background .2s ease;}
+.pf-pub-rail-node{flex:none;display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--pf-border-soft);border-radius:9px;background:color-mix(in srgb,var(--pf-ink) 4%,transparent);color:var(--pf-muted);}
+.pf-pub-rail-copy{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.pf-pub-rail-copy em{font:600 8px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;color:color-mix(in srgb,var(--pf-muted) 75%,transparent);font-style:normal;}
+.pf-pub-rail-copy strong{font-size:10.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--pf-muted);}
+.pf-pub-rail-link{position:absolute;right:-3px;top:50%;width:7px;height:1px;background:var(--pf-border);}
+.pf-pub-rail-step[data-state="done"]{background:color-mix(in srgb,var(--pf-cyan) 6%,transparent);}
+.pf-pub-rail-step[data-state="done"] .pf-pub-rail-node{border-color:color-mix(in srgb,var(--pf-cyan) 36%,var(--pf-border));background:color-mix(in srgb,var(--pf-cyan) 14%,var(--pf-panel));color:var(--pf-cyan);}
+.pf-pub-rail-step[data-state="done"] .pf-pub-rail-copy strong{color:var(--pf-ink);}
+.pf-pub-rail-step[data-state="running"]{background:color-mix(in srgb,var(--pf-violet) 10%,transparent);}
+.pf-pub-rail-step[data-state="running"] .pf-pub-rail-node{border-color:color-mix(in srgb,var(--pf-violet) 46%,var(--pf-border));background:linear-gradient(140deg,var(--pf-violet),var(--pf-cyan));color:#fff;box-shadow:0 0 16px -2px color-mix(in srgb,var(--pf-violet) 68%,transparent);}
+.pf-pub-rail-step[data-state="running"] .pf-pub-rail-copy strong{color:var(--pf-ink);}
+.pf-pub-rail-step[data-state="failed"]{background:color-mix(in srgb,var(--pf-pink) 8%,transparent);}
+.pf-pub-rail-step[data-state="failed"] .pf-pub-rail-node{border-color:var(--pf-pink);color:var(--pf-pink);}
+.pf-pub-alert{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--pf-amber) 34%,var(--pf-border-soft));border-radius:13px;background:color-mix(in srgb,var(--pf-amber) 8%,var(--pf-panel));color:var(--pf-ink);font-size:12px;line-height:1.65;}
+.pf-pub-alert>svg{flex:none;margin-top:2px;color:var(--pf-amber);}
+.pf-pub-alert strong{font-weight:700;margin-right:2px;}
+.pf-pub-alert[data-where="confirm"]{border-color:color-mix(in srgb,var(--pf-pink) 38%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-pink) 7%,var(--pf-panel));}
+.pf-pub-notice{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--pf-cyan) 30%,var(--pf-border-soft));border-radius:12px;background:color-mix(in srgb,var(--pf-cyan) 7%,var(--pf-panel));color:var(--pf-ink);font-size:12px;}
+.pf-pub-notice svg{color:var(--pf-cyan);flex:none;}
+.pf-pub-grid{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:14px;align-items:start;}
+.pf-pub-main{display:flex;flex-direction:column;gap:14px;}
+.pf-pub-form{padding:20px 21px 17px;}
+.pf-pub-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;}
+.pf-pub-section-head h4{font-size:18px;font-weight:720;letter-spacing:-.01em;color:var(--pf-ink);margin-bottom:5px !important;}
+.pf-pub-section-head p{font-size:12px;line-height:1.75;color:var(--pf-muted);max-width:620px;}
+.pf-pub-step-no{flex:none;display:grid;place-items:center;width:35px;height:35px;border:1px solid color-mix(in srgb,var(--pf-violet) 34%,var(--pf-border-soft));border-radius:11px;background:color-mix(in srgb,var(--pf-violet) 10%,var(--pf-panel));font:650 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-violet);}
+.pf-pub-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px 14px;}
+.pf-pub-field{display:flex;flex-direction:column;gap:6px;}
+.pf-pub-wide{grid-column:1/-1;}
+.pf-pub-label{font-size:11.5px;font-weight:650;color:var(--pf-ink);}
+.pf-pub-field small{font-size:10.5px;line-height:1.55;color:var(--pf-muted);}
+.pf-pub-input{display:block;width:100%;height:37px;padding:8px 11px;border:1px solid var(--pf-border);border-radius:10px;background:var(--pf-panel2);color:var(--pf-ink);font-size:12.5px;line-height:1.4;outline:none;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;}
+.pf-pub-input::placeholder{color:color-mix(in srgb,var(--pf-muted) 72%,transparent);}
+.pf-pub-input:hover{border-color:color-mix(in srgb,var(--pf-cyan) 40%,var(--pf-border));}
+.pf-pub-input:focus{border-color:var(--pf-focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-focus) 18%,transparent);background:color-mix(in srgb,var(--pf-panel2) 86%,var(--pf-cyan) 4%);}
+.pf-pub-input[aria-invalid="true"]{border-color:var(--pf-amber);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-amber) 12%,transparent);}
+.pf-pub-segment{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--pf-border-soft);border-radius:11px;background:var(--pf-panel2);width:fit-content;}
+.pf-pub-seg{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:29px;padding:5px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--pf-muted);font-size:11px;font-weight:620;cursor:pointer;transition:all .16s ease;}
+.pf-pub-seg:hover{color:var(--pf-ink);}
+.pf-pub-seg[aria-pressed="true"]{border-color:color-mix(in srgb,var(--pf-cyan) 32%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-cyan) 10%,var(--pf-panel));color:var(--pf-ink);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 6%,transparent);}
+.pf-pub-seg[aria-pressed="true"] svg{color:var(--pf-cyan);}
+.pf-pub-form-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--pf-border-soft);}
+.pf-pub-form-foot small{font-size:10.5px;line-height:1.55;color:var(--pf-muted);}
+.pf-pub-dry{min-height:38px;padding:8px 15px;font-size:12px;flex:none;}
+.pf-pub-dry:disabled,.pf-pub-go:disabled{opacity:.48;cursor:not-allowed;transform:none !important;box-shadow:none !important;}
+.pf-pub-side{display:flex;flex-direction:column;gap:14px;}
+.pf-pub-trust{padding:18px 18px 15px;}
+.pf-pub-trust h4,.pf-pub-jobs h4{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--pf-ink);}
+.pf-pub-trust h4 svg{color:var(--pf-cyan);}
+.pf-pub-trust ol{display:flex;flex-direction:column;gap:11px;margin:14px 0 13px !important;list-style:none;}
+.pf-pub-trust li{display:flex;align-items:flex-start;gap:9px;}
+.pf-pub-trust li>span{flex:none;display:grid;place-items:center;width:23px;height:23px;border-radius:8px;border:1px solid var(--pf-border-soft);background:color-mix(in srgb,var(--pf-violet) 9%,transparent);color:var(--pf-violet);font:650 8px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-pub-trust li p{font-size:11px;line-height:1.7;color:var(--pf-muted);}
+.pf-pub-root{display:flex;flex-direction:column;gap:4px;padding-top:11px;border-top:1px solid var(--pf-border-soft);}
+.pf-pub-root span{font-size:9px;letter-spacing:.09em;text-transform:uppercase;font-weight:650;color:var(--pf-muted);}
+.pf-pub-root code{font-size:9.5px;line-height:1.55;color:color-mix(in srgb,var(--pf-ink) 68%,var(--pf-muted));overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-pub-jobs{padding:17px 14px 12px;}
+.pf-pub-jobs-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px 9px;}
+.pf-pub-jobs-head h4 svg{color:var(--pf-violet);}
+.pf-pub-jobs-head .pf-btn-quiet{min-height:25px;padding:3px 6px;font-size:10px;gap:4px;}
+.pf-pub-empty{padding:7px 4px 5px;font-size:11px;line-height:1.7;color:var(--pf-muted);}
+.pf-pub-job-list{display:flex;flex-direction:column;gap:5px;}
+.pf-pub-job-item{appearance:none;display:flex;align-items:flex-start;gap:8px;width:100%;padding:9px 8px;border:1px solid transparent;border-radius:11px;background:transparent;text-align:left;color:var(--pf-ink);cursor:pointer;transition:background .16s ease,border-color .16s ease;}
+.pf-pub-job-item:hover{background:color-mix(in srgb,var(--pf-ink) 4%,transparent);border-color:var(--pf-border-soft);}
+.pf-pub-job-item[data-selected="true"]{background:color-mix(in srgb,var(--pf-violet) 9%,transparent);border-color:color-mix(in srgb,var(--pf-violet) 28%,var(--pf-border-soft));}
+.pf-pub-job-status{flex:none;display:grid;place-items:center;width:23px;height:23px;border-radius:8px;background:color-mix(in srgb,var(--pf-muted) 12%,transparent);color:var(--pf-muted);}
+.pf-pub-job-item[data-status="completed"] .pf-pub-job-status{background:color-mix(in srgb,var(--pf-cyan) 14%,transparent);color:var(--pf-cyan);}
+.pf-pub-job-item[data-status="failed"] .pf-pub-job-status{background:color-mix(in srgb,var(--pf-pink) 13%,transparent);color:var(--pf-pink);}
+.pf-pub-job-item[data-status="running"] .pf-pub-job-status{background:color-mix(in srgb,var(--pf-violet) 14%,transparent);color:var(--pf-violet);}
+.pf-pub-job-copy{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;}
+.pf-pub-job-copy strong{font-size:11.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pf-pub-job-copy small{font-size:9.5px;line-height:1.5;color:var(--pf-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pf-pub-job-action{flex:none;display:inline-flex;align-items:center;gap:2px;margin-top:3px;color:var(--pf-muted);font-size:9.5px;}
+.pf-pub-plan{padding:21px 22px 22px;overflow:hidden;background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--pf-cyan) 7%,transparent),transparent 58%),var(--pf-panel);}
+.pf-pub-plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:15px;}
+.pf-pub-plan-head h4{font-size:21px;font-weight:730;letter-spacing:-.02em;color:var(--pf-ink);margin:5px 0 4px !important;}
+.pf-pub-plan-head p:not(.pf-eyebrow){font-size:11.5px;color:var(--pf-muted);}
+.pf-pub-plan-id{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.pf-pub-plan-id span{font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:var(--pf-muted);font-weight:650;}
+.pf-pub-plan-id code{padding:5px 9px;border:1px solid color-mix(in srgb,var(--pf-violet) 29%,var(--pf-border-soft));border-radius:9px;background:color-mix(in srgb,var(--pf-violet) 9%,var(--pf-panel2));font:600 10.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-violet);letter-spacing:.03em;}
+.pf-pub-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.pf-pub-fact{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:1px solid var(--pf-border-soft);border-radius:12px;background:color-mix(in srgb,var(--pf-panel2) 68%,transparent);}
+.pf-pub-fact>span:first-child{font-size:9.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--pf-muted);}
+.pf-pub-fact>strong{font-size:12.5px;font-weight:650;color:var(--pf-ink);line-height:1.5;overflow-wrap:anywhere;}
+.pf-pub-fact-accent{border-color:color-mix(in srgb,var(--pf-violet) 30%,var(--pf-border-soft));background:linear-gradient(135deg,color-mix(in srgb,var(--pf-violet) 10%,var(--pf-panel2)),color-mix(in srgb,var(--pf-cyan) 5%,var(--pf-panel2)));}
+.pf-pub-versions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;}
+.pf-pub-versions code{padding:2px 6px;border:1px solid var(--pf-border-soft);border-radius:6px;background:color-mix(in srgb,var(--pf-ink) 4%,transparent);font:600 10.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-muted);}
+.pf-pub-versions code:last-child{border-color:color-mix(in srgb,var(--pf-cyan) 32%,var(--pf-border-soft));color:var(--pf-cyan);}
+.pf-pub-versions svg{color:var(--pf-violet);}
+.pf-pub-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:1px;}
+.pf-pub-tags em{font-style:normal;padding:2px 6px;border-radius:5px;border:1px solid var(--pf-border-soft);font-size:9px;font-weight:620;color:var(--pf-muted);}
+.pf-pub-tags em[data-tone="ok"]{border-color:color-mix(in srgb,var(--pf-cyan) 32%,var(--pf-border-soft));color:var(--pf-cyan);background:color-mix(in srgb,var(--pf-cyan) 7%,transparent);}
+.pf-pub-tags em[data-tone="new"]{border-color:color-mix(in srgb,var(--pf-amber) 35%,var(--pf-border-soft));color:var(--pf-amber);background:color-mix(in srgb,var(--pf-amber) 7%,transparent);}
+.pf-pub-url{font-size:10px;line-height:1.5;overflow-wrap:anywhere;}
+.pf-pub-warnings{margin-top:10px !important;padding:10px 12px;border:1px solid color-mix(in srgb,var(--pf-amber) 31%,var(--pf-border-soft));border-radius:12px;background:color-mix(in srgb,var(--pf-amber) 6%,var(--pf-panel));}
+.pf-pub-warnings>strong{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--pf-ink);}
+.pf-pub-warnings>strong svg{color:var(--pf-amber);}
+.pf-pub-warnings ul{display:flex;flex-direction:column;gap:3px;margin:6px 0 0 !important;padding:0 0 0 16px !important;list-style:disc;font-size:10.5px;line-height:1.7;color:var(--pf-muted);}
+.pf-pub-plan-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:17px;margin-top:16px;}
+.pf-pub-plan h5{font-size:10px;font-weight:680;letter-spacing:.08em;text-transform:uppercase;color:var(--pf-muted);margin-bottom:8px !important;}
+.pf-pub-plan-steps{display:flex;flex-direction:column;gap:5px;list-style:none;}
+.pf-pub-plan-steps li{display:flex;align-items:flex-start;gap:8px;font-size:11px;line-height:1.6;color:var(--pf-ink);}
+.pf-pub-step-dot{flex:none;display:grid;place-items:center;width:21px;height:21px;margin-top:0;border:1px solid var(--pf-border-soft);border-radius:7px;background:color-mix(in srgb,var(--pf-ink) 3%,transparent);font:600 8px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-muted);}
+.pf-pub-step-text{flex:1;padding-top:1px;}
+.pf-pub-risk{flex:none;display:inline-flex;align-items:center;gap:3px;margin-top:2px;padding:1px 5px;border-radius:5px;border:1px solid color-mix(in srgb,var(--pf-amber) 27%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-amber) 7%,transparent);font-size:8.5px;line-height:1.5;font-style:normal;font-weight:600;color:var(--pf-amber);white-space:nowrap;}
+.pf-pub-risk[data-local="true"]{border-color:var(--pf-border-soft);background:transparent;color:var(--pf-muted);}
+.pf-pub-artifacts{display:flex;flex-direction:column;gap:4px;padding:12px 12px 11px;border:1px solid var(--pf-border-soft);border-radius:12px;background:color-mix(in srgb,var(--pf-panel2) 64%,transparent);align-self:start;}
+.pf-pub-artifacts span{font-size:9px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--pf-muted);margin-top:4px;}
+.pf-pub-artifacts span:first-child{margin-top:0;}
+.pf-pub-artifacts code{font:500 9.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:color-mix(in srgb,var(--pf-ink) 78%,var(--pf-muted));overflow-wrap:anywhere;}
+.pf-pub-artifacts strong{font-size:10.5px;font-weight:600;color:var(--pf-ink);}
+.pf-pub-confirm{margin-top:17px;padding:15px 16px 14px;border:1px solid color-mix(in srgb,var(--pf-border-soft) 90%,transparent);border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--pf-panel2) 80%,var(--pf-violet) 10%),color-mix(in srgb,var(--pf-panel2) 90%,var(--pf-amber) 3%));transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;}
+.pf-pub-confirm[data-ready="true"]{border-color:color-mix(in srgb,var(--pf-cyan) 42%,var(--pf-border-soft));background:linear-gradient(135deg,color-mix(in srgb,var(--pf-panel2) 80%,var(--pf-cyan) 10%),color-mix(in srgb,var(--pf-panel2) 88%,var(--pf-violet) 8%));box-shadow:0 0 0 1px color-mix(in srgb,var(--pf-cyan) 9%,transparent),0 16px 35px -30px var(--pf-cyan);}
+.pf-pub-confirm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.pf-pub-confirm-head h4{font-size:17px;font-weight:720;color:var(--pf-ink);margin-top:4px !important;}
+.pf-pub-lock{flex:none;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid color-mix(in srgb,var(--pf-amber) 31%,var(--pf-border-soft));border-radius:999px;color:var(--pf-amber);font:650 8.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;}
+.pf-pub-confirm[data-ready="true"] .pf-pub-lock{border-color:color-mix(in srgb,var(--pf-cyan) 38%,var(--pf-border-soft));color:var(--pf-cyan);}
+.pf-pub-confirm-lead{font-size:11px;line-height:1.75;color:var(--pf-muted);margin:7px 0 11px !important;max-width:650px;}
+.pf-pub-phrase-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.pf-pub-phrase-row>span:first-child{font-size:9px;letter-spacing:.07em;text-transform:uppercase;font-weight:650;color:var(--pf-muted);}
+.pf-pub-phrase{display:inline-block;padding:5px 9px;border:1px solid color-mix(in srgb,var(--pf-amber) 34%,var(--pf-border-soft));border-radius:8px;background:color-mix(in srgb,var(--pf-panel) 74%,transparent);font:620 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-ink);letter-spacing:.01em;overflow-wrap:anywhere;user-select:all;}
+.pf-pub-confirm[data-ready="true"] .pf-pub-phrase{border-color:color-mix(in srgb,var(--pf-cyan) 44%,var(--pf-border-soft));}
+.pf-pub-copy{min-height:27px !important;padding:3px 7px !important;font-size:10px !important;gap:4px !important;}
+.pf-pub-confirm-state{display:inline-flex;align-items:center;gap:4px;font-size:10px;line-height:1.5;color:var(--pf-amber);margin-left:auto;text-align:right;}
+.pf-pub-confirm-state[data-ready="true"]{color:var(--pf-cyan);}
+.pf-pub-confirm-field{display:flex;flex-direction:column;gap:5px;}
+.pf-pub-confirm-field>span{font-size:10px;font-weight:620;color:var(--pf-muted);}
+.pf-pub-confirm-input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace !important;font-size:12px !important;}
+.pf-pub-confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:11px;flex-wrap:wrap;}
+.pf-pub-confirm-actions .pf-btn-quiet{font-size:11px;}
+.pf-pub-go{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:37px;padding:8px 14px;border:1px solid rgba(255,255,255,.3);border-radius:11px;background:linear-gradient(118deg,#8be9ff 0%,#a99cff 54%,#ffacd8 100%);color:#0b1020;font-size:11.5px;font-weight:720;cursor:pointer;box-shadow:0 14px 28px -16px rgba(124,108,255,.85);transition:transform .16s ease,box-shadow .16s ease,opacity .16s ease;}
+.pf-pub-go:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 17px 31px -15px var(--pf-violet);}
+.pf-pub-go:active:not(:disabled){transform:scale(.985);}
+.pf-pub-job{padding:20px 22px 19px;scroll-margin-top:16px;}
+.pf-pub-job[data-status="running"]{border-color:color-mix(in srgb,var(--pf-violet) 33%,var(--pf-border-soft));background:radial-gradient(90% 130% at 100% 0%,color-mix(in srgb,var(--pf-violet) 9%,transparent),transparent 55%),var(--pf-panel);}
+.pf-pub-job[data-status="failed"]{border-color:color-mix(in srgb,var(--pf-pink) 35%,var(--pf-border-soft));}
+.pf-pub-job-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:13px;}
+.pf-pub-job-head h4{font-size:20px;font-weight:730;letter-spacing:-.015em;color:var(--pf-ink);margin:5px 0 4px !important;overflow-wrap:anywhere;}
+.pf-pub-job-head h4 span{color:var(--pf-ink);}
+.pf-pub-job-head h4 em{font-style:normal;font-weight:500;color:var(--pf-muted);font-size:.7em;}
+.pf-pub-job-meta{font-size:10px;color:var(--pf-muted);}
+.pf-pub-status{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 4%,transparent);font-size:11px;font-weight:680;color:var(--pf-muted);}
+.pf-pub-status[data-status="running"]{border-color:color-mix(in srgb,var(--pf-violet) 38%,var(--pf-border-soft));color:var(--pf-violet);background:color-mix(in srgb,var(--pf-violet) 8%,transparent);}
+.pf-pub-status[data-status="completed"]{border-color:color-mix(in srgb,var(--pf-cyan) 38%,var(--pf-border-soft));color:var(--pf-cyan);background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);}
+.pf-pub-status[data-status="failed"]{border-color:color-mix(in srgb,var(--pf-pink) 38%,var(--pf-border-soft));color:var(--pf-pink);background:color-mix(in srgb,var(--pf-pink) 8%,transparent);}
+.pf-pub-progress-row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-bottom:14px;}
+.pf-pub-progress-row>span{font-size:9px;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--pf-muted);white-space:nowrap;}
+.pf-pub-progress-row>strong{font:650 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-ink);white-space:nowrap;}
+.pf-pub-progress{flex:1;height:5px;border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 8%,transparent);overflow:hidden;}
+.pf-pub-progress i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pf-cyan),var(--pf-violet),var(--pf-pink));transition:width .35s ease;}
+.pf-pub-run-steps{display:flex;flex-direction:column;gap:5px;list-style:none;}
+.pf-pub-run-steps li{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid transparent;border-radius:10px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);}
+.pf-pub-run-steps li[data-state="running"]{border-color:color-mix(in srgb,var(--pf-violet) 28%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-violet) 7%,transparent);}
+.pf-pub-run-steps li[data-state="done"]{background:color-mix(in srgb,var(--pf-cyan) 4%,transparent);}
+.pf-pub-run-steps li[data-state="failed"]{border-color:color-mix(in srgb,var(--pf-pink) 34%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-pink) 6%,transparent);}
+.pf-pub-run-icon{flex:none;display:grid;place-items:center;width:23px;height:23px;border:1px solid var(--pf-border-soft);border-radius:8px;color:var(--pf-muted);background:var(--pf-panel2);}
+.pf-pub-run-steps li[data-state="done"] .pf-pub-run-icon{border-color:color-mix(in srgb,var(--pf-cyan) 35%,var(--pf-border-soft));color:var(--pf-cyan);background:color-mix(in srgb,var(--pf-cyan) 9%,var(--pf-panel2));}
+.pf-pub-run-steps li[data-state="running"] .pf-pub-run-icon{border-color:var(--pf-violet);color:#fff;background:linear-gradient(135deg,var(--pf-violet),var(--pf-cyan));}
+.pf-pub-run-steps li[data-state="failed"] .pf-pub-run-icon{border-color:var(--pf-pink);color:var(--pf-pink);background:color-mix(in srgb,var(--pf-pink) 9%,var(--pf-panel2));}
+.pf-pub-run-copy{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;}
+.pf-pub-run-copy strong{font-size:11px;line-height:1.55;font-weight:620;color:var(--pf-ink);}
+.pf-pub-run-copy small{font-size:10px;line-height:1.6;color:var(--pf-muted);overflow-wrap:anywhere;}
+.pf-pub-run-steps li>em{flex:none;font-style:normal;font-size:9.5px;font-weight:600;color:var(--pf-muted);padding-top:2px;}
+.pf-pub-run-steps li[data-state="done"]>em{color:var(--pf-cyan);}
+.pf-pub-run-steps li[data-state="running"]>em{color:var(--pf-violet);}
+.pf-pub-run-steps li[data-state="failed"]>em{color:var(--pf-pink);}
+.pf-pub-result{margin-top:15px;padding:14px 15px;border:1px solid color-mix(in srgb,var(--pf-cyan) 34%,var(--pf-border-soft));border-radius:14px;background:radial-gradient(85% 130% at 95% 0%,color-mix(in srgb,var(--pf-cyan) 11%,transparent),transparent 55%),color-mix(in srgb,var(--pf-panel2) 72%,var(--pf-cyan) 5%);}
+.pf-pub-result-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:11px;}
+.pf-pub-result-title>span{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:linear-gradient(140deg,var(--pf-cyan),var(--pf-violet));color:#fff;}
+.pf-pub-result-title strong{font-size:13px;font-weight:720;color:var(--pf-ink);margin-right:4px;}
+.pf-pub-result-title code{font-size:9.5px;color:var(--pf-muted);overflow-wrap:anywhere;}
+.pf-pub-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 15px;}
+.pf-pub-result-grid>div{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.pf-pub-result-grid span{font-size:9px;letter-spacing:.05em;text-transform:uppercase;font-weight:650;color:var(--pf-muted);}
+.pf-pub-result-grid a,.pf-pub-result-grid code{font-size:10.5px;line-height:1.6;overflow-wrap:anywhere;}
+.pf-pub-result-grid code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-ink);}
+.pf-pub-result-wide{grid-column:1/-1;}
+.pf-pub-hash{word-break:break-all;}
+.pf-pub-failure{margin-top:15px;padding:13px 14px;border:1px solid color-mix(in srgb,var(--pf-pink) 34%,var(--pf-border-soft));border-radius:13px;background:color-mix(in srgb,var(--pf-pink) 6%,var(--pf-panel2));}
+.pf-pub-failure>strong{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--pf-pink);margin-bottom:8px;}
+.pf-pub-failure dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0 0 8px !important;font-size:10.5px;line-height:1.65;}
+.pf-pub-failure dt{color:var(--pf-muted);font-weight:600;}
+.pf-pub-failure dd{margin:0;color:var(--pf-ink);overflow-wrap:anywhere;}
+.pf-pub-failure p{font-size:10.5px;line-height:1.7;color:var(--pf-muted);margin-top:4px !important;overflow-wrap:anywhere;}
+.pf-pub-failure code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--pf-ink);}
+.pf-pub-empty-hero{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border:1px dashed var(--pf-border);border-radius:14px;color:var(--pf-muted);font-size:11px;}
+.pf-pub-empty-hero svg{color:var(--pf-violet);opacity:.8;}
+.pf-tab-count[data-hot="true"]{border-color:color-mix(in srgb,var(--pf-cyan) 36%,var(--pf-border-soft));color:var(--pf-cyan);background:color-mix(in srgb,var(--pf-cyan) 7%,transparent);font-size:8px;letter-spacing:.05em;}
+@media (max-width: 1060px){
+  .pf-pub-grid{grid-template-columns:minmax(0,1fr);}
+  .pf-pub-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;}
+  .pf-pub-rail{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:4px;}
+  .pf-pub-rail-link{display:none;}
+}
+@media (max-width: 780px){
+  .pf-pub-head{padding:20px 18px;gap:13px;}
+  .pf-pub-orb{width:88px;height:88px;margin-right:0;}
+  .pf-pub-orb svg{width:34px;height:34px;}
+  .pf-pub-orb::before{inset:7px;}
+  .pf-pub-orb i,.pf-pub-orb b,.pf-pub-orb em{display:none;}
+  .pf-pub-fields{grid-template-columns:minmax(0,1fr);}
+  .pf-pub-plan-cols{grid-template-columns:minmax(0,1fr);}
+  .pf-pub-side{grid-template-columns:minmax(0,1fr);}
+  .pf-pub-facts{grid-template-columns:minmax(0,1fr);}
+  .pf-pub-result-grid{grid-template-columns:minmax(0,1fr);}
+}
+@media (max-width: 560px){
+  .pf-pub-head{align-items:flex-start;}
+  .pf-pub-orb{display:none;}
+  .pf-pub-form,.pf-pub-plan,.pf-pub-job{padding:16px 14px 15px;}
+  .pf-pub-rail{grid-template-columns:repeat(2,minmax(0,1fr));padding:7px;}
+  .pf-pub-rail-step{padding:5px 6px;}
+  .pf-pub-confirm{padding:13px 12px;}
+  .pf-pub-confirm-state{margin-left:0;flex-basis:100%;justify-content:flex-start;text-align:left;}
+  .pf-pub-confirm-actions{justify-content:stretch;}
+  .pf-pub-go{flex:1 1 100%;}
+  .pf-pub-confirm-actions .pf-btn-quiet{flex:1 1 auto;}
+  .pf-pub-dry{width:100%;}
+  .pf-pub-form-foot{justify-content:stretch;}
+}
+@media (prefers-reduced-motion: reduce){
+  .pf-pub *,.pf-pub *::before,.pf-pub *::after{animation:none !important;transition:none !important;}
 }
 `;
 

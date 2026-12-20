@@ -113,9 +113,10 @@ try {
   eq(registrations.routes.length, 1, 'apply registers one web route');
   eq(registrations.routes[0].path, '/api/plugin-forge', 'route uses the public API prefix');
   eq(registrations.routes[0].auth, 'required', 'route opts into DSH authentication');
-  eq(registrations.tools.length, 1, 'apply registers one agent tool');
+  eq(registrations.tools.length, 2, 'apply registers both agent tools');
   eq(registrations.tools[0].name, 'plugin_forge_lessons', 'registered tool is the field-notes tool');
-  eq(registrations.effects, 2, 'both registrations are owned by Cordis effects');
+  eq(registrations.tools[1].name, 'plugin_forge_publish', 'registered tool is the release pipeline tool');
+  eq(registrations.effects, 3, 'all registrations are owned by Cordis effects');
   const req = { method: 'GET', url: '/api/plugin-forge/health', headers: {} };
   const res = {
     writableEnded: false, headersSent: false, status: 0, body: null,
@@ -128,7 +129,7 @@ try {
   ok(JSON.parse(res.body).service === 'dsh-plugin-forge-studio', 'health route identifies the service');
 
   console.log(`Field notes tests: PASS — ${checks} checks`);
-  console.log('  seed, record, search, conflict, atomic save, snapshots, restore, concurrent appends, tool, route wiring');
+  console.log('  seed, record, search, conflict, atomic save, snapshots, restore, concurrent appends, tools, route wiring');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

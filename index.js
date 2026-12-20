@@ -1,11 +1,13 @@
-// Host half for dsh-plugin-forge-studio v3.
+// Host half for dsh-plugin-forge-studio v3.1.
 //
-// Two jobs:
+// Three jobs:
 //   1. Keep one durable, human-editable Markdown lessons file for the local
 //      user, and expose it to the browser half through a same-origin,
 //      authenticated API.
 //   2. Register `plugin_forge_lessons`, so the preset's Agent can read proven
 //      lessons before starting and append a new one after verification.
+//   3. Run the Dry Run / second-confirmation release pipeline for arbitrary
+//      plugin projects via the authenticated API and `plugin_forge_publish`.
 //
 // The package has no runtime dependencies. Everything here uses Node built-ins.
 import { createHash, randomBytes } from 'node:crypto';
@@ -13,6 +15,9 @@ import { constants as fsConstants, promises as fs } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createPublisher, publisherToolDefinition, PublisherError } from './publisher.js';
+
+export { createPublisher, publisherToolDefinition, PublisherError } from './publisher.js';
 
 export const name = 'plugin-dev-forge';
 export const inject = ['webServer', 'tools'];
@@ -20,6 +25,7 @@ export const inject = ['webServer', 'tools'];
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SEED_FILE = join(HERE, 'lessons.seed.md');
 const API_PREFIX = '/api/plugin-forge';
+const FORGE_VERSION = '3.1.0';
 const MAX_DOCUMENT_BYTES = 220 * 1024;
 const MAX_REQUEST_BYTES = 256 * 1024;
 const HISTORY_KEEP = 8;
@@ -383,16 +389,17 @@ function publicErrorPayload(error) {
   const payload = {
     ok: false,
     code: error?.code && typeof error.code === 'string' ? error.code : 'INTERNAL',
-    message: error instanceof ForgeStoreError ? error.message : '经验手册服务暂时不可用，请稍后重试。',
+    message: error instanceof ForgeStoreError || error instanceof PublisherError ? error.message : '插件工坊服务暂时不可用，请稍后重试。',
   };
   if (error instanceof ForgeStoreError && error.current) {
     const { ok, path, content, hash, bytes, lessonCount, updatedAt } = error.current;
     payload.current = { ok, path, content, hash, bytes, lessonCount, updatedAt };
   }
+  if (error?.details && typeof error.details === 'object') payload.details = error.details;
   return payload;
 }
 
-async function handleApi(store, req, res) {
+async function handleApi(store, publisher, req, res) {
   try {
     const method = (req.method || 'GET').toUpperCase();
     const original = new URL(req.url || '/', 'http://forge.invalid');
@@ -405,7 +412,7 @@ async function handleApi(store, req, res) {
     if (peerKind && peerKind !== 'owner') return sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: '只有本机所有者可以访问经验手册。' });
 
     if (method === 'GET' && (route === '/health' || route === '/')) {
-      return sendJson(res, 200, { ok: true, service: 'dsh-plugin-forge-studio', version: '3.0.0' });
+      return sendJson(res, 200, { ok: true, service: 'dsh-plugin-forge-studio', version: FORGE_VERSION });
     }
     if (method === 'GET' && route === '/lessons') {
       return sendJson(res, 200, await store.getState());
@@ -442,9 +449,24 @@ async function handleApi(store, req, res) {
       const historyName = decodeURIComponent(route.slice('/history/'.length));
       return sendJson(res, 200, { ok: true, name: historyName, content: await store.readHistory(historyName) });
     }
-    return sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: '没有这个经验手册接口。' });
+    if (method === 'GET' && route === '/publish/jobs') {
+      return sendJson(res, 200, publisher.listJobs());
+    }
+    if (method === 'GET' && route.startsWith('/publish/jobs/')) {
+      return sendJson(res, 200, publisher.getJob(decodeURIComponent(route.slice('/publish/jobs/'.length))));
+    }
+    if (method === 'POST' && ['/publish/dry-run', '/publish/confirm', '/publish/cancel'].includes(route)) {
+      if (req.headers['x-plugin-forge'] !== '1') {
+        return sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: '发布写请求缺少插件同源标识。' });
+      }
+      const body = await readJsonBody(req);
+      if (route === '/publish/dry-run') return sendJson(res, 200, await publisher.dryRun(body));
+      if (route === '/publish/confirm') return sendJson(res, 202, await publisher.confirm(body));
+      return sendJson(res, 200, publisher.cancel(body.planId));
+    }
+    return sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: '没有这个插件工坊接口。' });
   } catch (error) {
-    if (!(error instanceof ForgeStoreError)) {
+    if (!(error instanceof ForgeStoreError) && !(error instanceof PublisherError)) {
       // Keep diagnostics in the host log; never return filesystem paths or
       // unexpected internal details in an HTTP response.
       console.error('[plugin-dev-forge] lesson API failed:', error);
@@ -522,13 +544,15 @@ export function forgeToolDefinition(store = createLessonStore()) {
 
 export function apply(ctx) {
   const store = createLessonStore();
+  const publisher = createPublisher();
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: API_PREFIX,
     auth: 'required',
     handler: (req, res) => {
-      void handleApi(store, req, res);
+      void handleApi(store, publisher, req, res);
     },
-  }), 'plugin-dev-forge: lessons markdown API');
+  }), 'plugin-dev-forge: lessons and release API');
   ctx.effect(() => ctx.tools.register(forgeToolDefinition(store)), 'plugin-dev-forge: lessons tool');
+  ctx.effect(() => ctx.tools.register(publisherToolDefinition(publisher)), 'plugin-dev-forge: release pipeline tool');
 }
