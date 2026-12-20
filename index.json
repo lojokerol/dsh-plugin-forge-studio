@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DSH Plugin Forge Studio Index",
+    "zh": "DSH 插件工坊索引"
+  },
+  "description": {
+    "en": "A focused DSH plugin-development preset with a local-first web studio for briefs, searchable blueprints and delivery checklists.",
+    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、可搜索蓝图、交付清单与实机验收。"
+  },
+  "metadata": {
+    "categories": {
+      "developer-tools": {
+        "title": {
+          "en": "Developer tools",
+          "zh": "开发工具"
+        }
+      }
+    },
+    "labels": {
+      "plugin-development": {
+        "title": {
+          "en": "Plugin development",
+          "zh": "插件开发"
+        }
+      },
+      "cua": {
+        "title": {
+          "en": "CUA verified",
+          "zh": "CUA 实机验收"
+        }
+      },
+      "local-first": {
+        "title": {
+          "en": "Local-first",
+          "zh": "本地优先"
+        }
+      },
+      "bilingual": {
+        "title": {
+          "en": "Bilingual",
+          "zh": "中英双语"
+        }
+      }
+    },
+    "sortKeys": {
+      "updated": {
+        "title": {
+          "en": "Last updated",
+          "zh": "最近更新"
+        },
+        "order": "desc"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-plugin-forge-studio",
+      "title": {
+        "en": "DSH Plugin Forge Studio",
+        "zh": "DSH 插件工坊"
+      },
+      "description": {
+        "en": "Learn, draft, build and verify DSH plugins with an expert preset, a local web studio, four reusable blueprints and a twelve-point delivery checklist.",
+        "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设：内置任务单、四条可检索蓝图、十二项交付清单、双语与主题自适应界面。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icGYtdG9wIiB4MT0iNyIgeTE9IjkiIHgyPSIyOCIgeTI9IjE2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1RUU3RkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM0I4MkY2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwZi1sZWZ0IiB4MT0iNyIgeTE9IjEzIiB4Mj0iMTgiIHkyPSIzMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjNjM2NkYxIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzhCNUNGNiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icGYtcmlnaHQiIHgxPSIzMCIgeTE9IjEzIiB4Mj0iMTkiIHkyPSIzMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjRUM0ODk5Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iIzhCNUNGNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0RjQ2RTUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InBmLXNwYXJrIiB4MT0iMjciIHkxPSIzIiB4Mj0iMzMiIHkyPSIxMCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjRkZFMDgyIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0ZGOEEzRCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHBhdGggZD0iTTE4IDQuMiAyOS42IDEwLjkgMTggMTcuNiA2LjQgMTAuOSAxOCA0LjJaIiBmaWxsPSJ1cmwoI3BmLXRvcCkiLz4KICA8cGF0aCBkPSJNNi40IDExLjggMTcuMiAxNy43IDE3LjIgMzEuNCA2LjQgMjQuN1YxMS44WiIgZmlsbD0idXJsKCNwZi1sZWZ0KSIvPgogIDxwYXRoIGQ9Ik0yOS42IDExLjggMTguOCAxNy43IDE4LjggMzEuNCAyOS42IDI0LjdWMTEuOFoiIGZpbGw9InVybCgjcGYtcmlnaHQpIi8+CiAgPHBhdGggZD0iTTE4IDE3LjZWMzAuMyIgc3Ryb2tlPSIjMkIxRTc4IiBzdHJva2Utb3BhY2l0eT0iLjM4IiBzdHJva2Utd2lkdGg9IjEuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNy4xIDcuMyAxOCA5LjY1IDIwLjM1IDEwLjU1IDE4IDExLjQ1IDE3LjEgMTMuOCAxNi4yIDExLjQ1IDEzLjg1IDEwLjU1IDE2LjIgOS42NSAxNy4xIDcuM1oiIGZpbGw9IiNGMEZERkYiIGZpbGwtb3BhY2l0eT0iLjk0Ii8+CiAgPHBhdGggZD0iTTI4LjcgMi44IDI5Ljk1IDYuNDUgMzMuNiA3LjcgMjkuOTUgOC45NSAyOC43IDEyLjYgMjcuNDUgOC45NSAyMy44IDcuNyAyNy40NSA2LjQ1IDI4LjcgMi44WiIgZmlsbD0idXJsKCNwZi1zcGFyaykiIHN0cm9rZT0iIzdDMkQxMiIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLXdpZHRoPSIuNTUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIzMi4xIiBjeT0iMTMuNCIgcj0iMSIgZmlsbD0iI0ZGQzY2RCIvPgo8L3N2Zz4K",
+      "author": "lojokerol",
+      "homepage": "https://github.com/lojokerol/dsh-plugin-forge-studio",
+      "repository": {
+        "url": "https://github.com/lojokerol/dsh-plugin-forge-studio"
+      },
+      "metadata": {
+        "category": "developer-tools",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "plugin-development",
+          "plugin-forge",
+          "agent-preset",
+          "computer-use",
+          "cua",
+          "acceptance",
+          "blueprints",
+          "插件开发",
+          "插件工坊",
+          "实机验收",
+          "任务单",
+          "预设"
+        ],
+        "labels": [
+          "plugin-development",
+          "cua",
+          "local-first",
+          "bilingual"
+        ],
+        "sortKeys": {
+          "updated": 1797777500
+        }
+      },
+      "versions": [
+        {
+          "version": "2.1.0",
+          "publishTimestamp": 1797777500,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/lojokerol/dsh-plugin-forge-studio",
+            "commit": "9e60282836391484b296d5428d081edb331c2c22"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    }
+  ]
+}
