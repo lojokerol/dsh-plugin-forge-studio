@@ -1,22 +1,23 @@
-# DSH Plugin Forge Studio 2.1
+# DSH Plugin Forge Studio 3.0
 
 > Turn “I have a plugin idea” into a brief that is clear, buildable and provable.
 
-**DSH Plugin Forge** is a specialist preset for DSH plugin development and a local studio embedded in the plugin configuration page. It gathers the four easiest parts of plugin work to lose into one flow: **frame the goal → shape the brief → prove it live → deliver by checklist**. The first half helps you ask better questions; the second helps you hand over real evidence.
+**DSH Plugin Forge** is a specialist preset for DSH plugin development and a local studio embedded in the plugin configuration page. It gathers the easiest parts of plugin work to lose into one flow: **frame the goal → shape the brief → prove it live → deliver by checklist → leave reusable field notes**. The first half helps you ask better questions; the second helps you hand over real evidence; the last lets hard-won lessons become something both you and your AI can find next time.
 
-Version `2.1.0` · local-only · bilingual · light/dark theme aware · never patches the DSH host. This release adds the public `dsh-plugin-forge-studio` identity, a DSH market format 1 index and a reproducible release pipeline.
+Version `3.0.0` · local-first · bilingual · light/dark theme aware · never patches the DSH host. This release adds a fourth Field notes view, a local Markdown handbook with history snapshots, a same-origin field-notes API and the `plugin_forge_lessons` agent tool.
 
 ---
 
-## One studio, three focused views
+## One studio, four focused views
 
 | View | What you do here | Highlights |
 | --- | --- | --- |
 | **① Compose** | Turn a rough idea into an actionable brief | Goal editor, four plugin shapes, CUA toggle, boundary chips, Markdown preview, copy and download |
 | **② Blueprints** | Start from one of four proven routes | Full-text keyword search, shape filters, saved-only view, one-click load, all content in English and Chinese |
 | **③ Checklist** | Confirm the hand-off points and leave a shareable record | Four groups / twelve checks, per-group select & clear, progress, two-step clear confirmation, copy/download report |
+| **④ Field notes** | Keep hard-won practices findable next time | Nine starter lessons, Markdown editing and safe preview, structured quick append, conflict protection, eight snapshots with restore and AI keyword retrieval |
 
-These views are connected. Loading a blueprint fills the composer. Drafts and favourites persist locally. The checklist saves its ticks and can produce a Markdown delivery report.
+The views are connected. Loading a blueprint fills the composer; drafts and favourites persist locally; the checklist saves evidence and exports a Markdown report; after delivery you append the verified lesson to the handbook so both people and agents can retrieve it before the next build.
 
 ---
 
@@ -62,6 +63,17 @@ Tick items one by one or use **Check group / Clear group**. Clearing everything 
 
 > A report records what you entered and ticked on this machine. It is not an automated audit verdict or a digital signature. Leave unverified items unticked and state the gap in your hand-off.
 
+### 05 · Leave it for next time
+
+Open **Field notes**. The first visit seeds nine practices covering the live contract, the loading chain, same-origin routes, durable writes, theme tokens, CUA acceptance, packaging, the market index and knowledge care. You can:
+
+- edit the whole handbook as Markdown, switch to **Preview** to check the layout and save;
+- use **Capture a lesson** to enter a conclusion-style title, context, reusable practice, evidence and tags; the host assigns an id;
+- restore one of the latest eight snapshots from **Version history**. Restore takes a second click to confirm and snapshots the replaced version too;
+- copy the local file path and maintain the same file in another editor.
+
+Saves use optimistic concurrency: the editor sends the content hash it read. If another tab or the AI appended something first, the stale save gets a conflict notice. You explicitly choose between loading the disk version and overwriting with your draft. The preview builds controlled elements: raw HTML in the Markdown is shown as text and is not executed.
+
 ---
 
 ## Four field-tested blueprints
@@ -85,11 +97,14 @@ Search the whole blueprint in either language: title, lead, complexity, key ques
 
 The studio uses DSH semantic theme tokens for surfaces, borders, text, muted copy and focus rings, so it follows light or dark themes instead of hard-coding one palette. Cyan, violet, pink and amber are reserved for the emblem illustration, orbit glow and accents.
 
-- **Hierarchy** — title, four-step flow, tabs, task area; decoration stays behind the controls.
+- **Hierarchy** — title, four-step flow, four tabs, task area; decoration stays behind the controls.
 - **Keyboard & screen readers** — tabs support arrows, Home and End; checklist items use `role="checkbox"` and `aria-checked`; the ring exposes progressbar values; saved and filter toggles maintain `aria-pressed`; status messages use `aria-live`.
 - **Responsive** — two-column blueprints and a side checklist on wide screens; two-column flow and compact summary on medium; single-column controls that wrap instead of overflow on narrow screens.
 - **Calm motion** — halo, orbit and card lift serve hierarchy only. With reduced motion enabled, animation and transitions become effectively static.
 - **Failure feedback** — if the browser refuses clipboard or download access, a clear notice appears; the brief remains selectable for manual copying.
+- **Field-notes resilience** — Edit/Preview toggles expose `aria-pressed`; save, conflict, restore and error notices are readable; Refresh will not silently discard dirty edits; when the host is unreachable your draft remains in the editor with a retry action.
+
+![Field notes: editor, quick capture and history snapshots](assets/forge-field-notes.png)
 
 ---
 
@@ -99,31 +114,65 @@ This is a **DSH bundle plugin**, not a standalone web page or a prompt-only pres
 
 - `cordis.patch.yml` registers the expert preset, persona, tools and client wiring.
 - `client.js` is the browser half. It injects the studio through `ctx.slots.inject('plugins.bundle.config', …)` and registers the zh/en dictionaries with `ctx.locale.register`.
-- `index.js` is a side-effect-free host entry that accompanies the prebuilt browser declaration in `dsh.client`.
+- `index.js` is a real host half. It declares the `webServer` and `tools` services, registers authenticated `/api/plugin-forge` routes and the `plugin_forge_lessons` tool, and owns every registration with `ctx.effect`. `lessons.seed.md` initialises the first-run handbook.
 - `icon.svg` supplies the icon; `docs/` and `README.md` provide plugin details and developer notes.
 
-There is no third-party frontend framework or runtime dependency: the view uses a compact handwritten `React.createElement` composition and scoped `.pf-*` styles. Data stays in browser local storage.
+There is no third-party runtime dependency: the view uses a compact handwritten `React.createElement` composition and scoped `.pf-*` styles. Drafts live in browser local storage; the field-notes handbook is plain Markdown written by the host.
+
+### How field notes flow
+
+| Layer | Behaviour |
+| --- | --- |
+| Browser | Reads `/api/plugin-forge/lessons`; saves send `baseHash + content`; writes carry `X-Plugin-Forge: 1`; same-origin credentials use the DSH session |
+| Host API | Validates method, authentication, ownership and body size (≤ 220 KiB); returns JSON; a conflict is a 409 with the current state, leaving overwrite to the user |
+| Store | A serial queue prevents interleaved writers; writes use an atomic rename; every real modification snapshots the previous version, keeping at most eight `lessons.*.bak.md` files |
+| Agent tool | `search` matches whitespace-separated terms with AND and returns an index plus matched excerpts; `list` lists entries; `record` appends one lesson and returns its id. There is deliberately no delete or whole-document overwrite action |
+
+#### The agent's field-notes tool
+
+In a session that has loaded the new host, the agent can call `plugin_forge_lessons`:
+
+```json
+{ "action": "search", "query": "CUA screenshot", "limit": 5 }
+```
+
+```json
+{
+  "action": "record",
+  "title": "Pin signatures before bumping a dependency",
+  "context": "The plugin failed to load after an upgrade",
+  "lesson": "Check the current DSH manifest version and plugin exports first, then regress one variable at a time; never upgrade everything together.",
+  "evidence": "npm test + tool-list screenshot from a new session",
+  "tags": ["upgrade", "regression"]
+}
+```
+
+The tool and the studio view read the same file. Next time you can simply ask: “Search `plugin_forge_lessons` for earlier lessons on atomic writes before changing the store.”
 
 ### Local data
 
 - Key: `dsh.pluginForge.draft.v1`. Version 2.0 keeps the same key so upgrading does not drop old drafts.
 - Stored: goal text, plugin shape, CUA flag, constraints, checklist ticks, blueprint favourites and last tab.
-- No upload by default: no network calls, no sending goals, ticks or reports to a server.
+- Field notes: `~/.dsh/plugin-forge/lessons.md` (override the directory with `DSH_PLUGIN_FORGE_DIR`), seeded from the packaged `lessons.seed.md` on first use. Up to eight `lessons.*.bak.md` snapshots sit beside it. It is plain Markdown you can back up or move.
+- No upload by default: goals, ticks, reports and the handbook never go to an external server; the Field notes tab only calls its own DSH origin at `/api/plugin-forge`.
 - Durability boundary: data belongs to the current browser origin’s `localStorage`. Clearing site data, changing origin/port, or deleting browser data after removal can lose it. Copy or export anything you need to keep.
+- Field notes do not depend on browser `localStorage`. They stay in the local directory when the plugin is disabled or removed. Never store passwords, tokens or another person’s private data there.
 
 ### Disable and roll back
 
-Disable the preset/plugin to stop loading the preset and studio. This release does not edit the DSH install directory or other plugins. To remove it completely, uninstall the bundle and clear `dsh.pluginForge.draft.v1` from site data. Export briefs and reports first.
+Disable the preset/plugin to stop loading the preset, studio, field-notes routes and agent tool. This release does not edit the DSH install directory or other plugins. To remove it completely, uninstall the bundle and clear `dsh.pluginForge.draft.v1` from site data; field notes live in the local directory and survive browser cleanup, so back them up or archive them separately. Export briefs and reports first.
 
 ### Developer checks
 
 ```powershell
 node --check .\index.js
 node --check .\client.js
+npm test
+npm run test:lessons
 ```
 
-After changing the source, reload the plugin from DSH’s Plugins page. Then exercise the three tabs: brief editing, copy/download; blueprint search, shape filter, favourite and load; checklist ticks, group actions, two-step clear and report copy/download. See [README.md](../README.md) for development and troubleshooting.
+After changing the source, reload the plugin from DSH’s Plugins page. Then exercise all four views: brief editing, copy/download; blueprint search, shape filter, favourite and load; checklist ticks, group actions, two-step clear and report copy/download; field-notes editing, preview, save, quick append, history restore, conflict notice and agent retrieval. See [README.md](../README.md) for development and troubleshooting.
 
 ---
 
-**DSH Plugin Forge 2.0** — make the goal clear, gather the evidence, then ship.
+**DSH Plugin Forge 3.0** — make the goal clear, gather the evidence, keep the lesson, then ship.

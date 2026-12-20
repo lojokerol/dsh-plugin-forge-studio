@@ -1,12 +1,12 @@
 {
-  "publishTimestamp": 1797777500,
+  "publishTimestamp": 1797779941,
   "title": {
     "en": "DSH Plugin Forge Studio Index",
     "zh": "DSH 插件工坊索引"
   },
   "description": {
-    "en": "A focused DSH plugin-development preset with a local-first web studio for briefs, searchable blueprints and delivery checklists.",
-    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、可搜索蓝图、交付清单与实机验收。"
+    "en": "A focused DSH plugin-development preset with a local-first web studio for briefs, searchable blueprints, delivery checklists and an AI-searchable Markdown field-notes handbook.",
+    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、可搜索蓝图、交付清单、实机验收，以及可编辑并可被 AI 检索的 Markdown 经验手册。"
   },
   "metadata": {
     "categories": {
@@ -58,8 +58,8 @@
     "zh": "DSH 插件工坊"
   },
   "pluginDescription": {
-    "en": "Learn, draft, build and verify DSH plugins with an expert preset, a local web studio, four reusable blueprints and a twelve-point delivery checklist.",
-    "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设：内置任务单、四条可检索蓝图、十二项交付清单、双语与主题自适应界面。"
+    "en": "Learn, draft, build, verify and remember DSH plugins with an expert preset, a local web studio, four reusable blueprints, a twelve-point delivery checklist and an editable field-notes handbook with AI retrieval.",
+    "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设：内置任务单、四条可检索蓝图、十二项交付清单、可编辑并能被 AI 检索的经验手册，以及双语与主题自适应界面。"
   },
   "pluginMetadata": {
     "category": "developer-tools",
@@ -73,6 +73,9 @@
       "cua",
       "acceptance",
       "blueprints",
+      "field-notes",
+      "knowledge-base",
+      "经验手册",
       "插件开发",
       "插件工坊",
       "实机验收",

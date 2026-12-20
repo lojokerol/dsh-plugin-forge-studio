@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-forge-studio",
-  "version": "2.1.0",
-  "description": "DSH 插件工坊：懂 DSH 插件开发与 CUA 实机验收的专家预设，内置任务单构建器、四条可搜索收藏的实战蓝图、12 项分组验收与可导出报告；中英双语、主题自适应、本地优先。",
+  "version": "3.0.0",
+  "description": "DSH 插件工坊：懂 DSH 插件开发与 CUA 实机验收的专家预设，内置任务单构建器、四条可搜索收藏的实战蓝图、12 项分组验收、可编辑的本机 Markdown 经验手册与 AI 经验工具；中英双语、主题自适应、本地优先。",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -13,9 +13,12 @@
     "cua",
     "desktop",
     "local-first",
+    "knowledge-base",
+    "field-notes",
     "插件开发",
     "实机验收",
-    "任务单"
+    "任务单",
+    "经验手册"
   ],
   "homepage": "https://github.com/lojokerol/dsh-plugin-forge-studio#readme",
   "bugs": {
@@ -41,6 +44,7 @@
   "files": [
     "index.js",
     "client.js",
+    "lessons.seed.md",
     "icon.svg",
     "cordis.patch.yml",
     "locale/*.json",
@@ -58,13 +62,14 @@
     "node": ">=22.11.0"
   },
   "scripts": {
-    "test": "node scripts/verify.mjs",
-    "build": "node scripts/verify.mjs --release",
+    "test": "node scripts/verify.mjs && node scripts/test-lessons.mjs",
+    "build": "node scripts/verify.mjs --release && node scripts/test-lessons.mjs",
     "market:index": "node scripts/build-index.mjs",
     "market:check": "node scripts/build-index.mjs --check",
     "check": "npm run test && npm run market:check",
     "pack:dist": "node scripts/pack.mjs",
     "smoke": "node scripts/smoke-install.mjs",
+    "test:lessons": "node scripts/test-lessons.mjs",
     "prepack": "npm run build",
     "release:check": "npm run check && npm run pack:dist && npm run smoke"
   },

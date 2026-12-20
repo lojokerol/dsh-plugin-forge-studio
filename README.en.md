@@ -4,7 +4,7 @@
 
 [中文 README](README.md) · [Full feature guide](docs/DETAIL.md) · [Changelog](CHANGELOG.md)
 
-**DSH Plugin Forge Studio** is an installable DSH plugin, a specialist agent preset and a local-first web studio embedded in the plugin configuration page. Version **2.1.0** is verified against `DSH 0.3.0-rc.4`; treat other DSH versions as untested until verified.
+**DSH Plugin Forge Studio** is an installable DSH plugin, a specialist agent preset and a local-first web studio embedded in the plugin configuration page. Version **3.0.0** is verified against `DSH 0.3.0-rc.4`; treat other DSH versions as untested until verified.
 
 ![DSH Plugin Forge Studio — Composer](docs/assets/forge-workshop.png)
 
@@ -15,7 +15,7 @@ DSH plugin work crosses agent presets, host plugins, the browser half, slots, lo
 The studio turns that path into one loop:
 
 ```text
-frame the goal → generate a brief → start from a blueprint → prove it live → deliver by a 12-point checklist and export the report
+frame the goal → generate a brief → start from a blueprint → prove it live → deliver by a 12-point checklist → leave reusable field notes for yourself and your AI
 ```
 
 ## Highlights
@@ -26,8 +26,10 @@ frame the goal → generate a brief → start from a blueprint → prove it live
 | **Composer** | Goal, four plugin shapes, CUA toggle, boundary chips, live Markdown brief preview, copy/download |
 | **Blueprints** | Four routes with bilingual full-text search, shape filters, saved-only view and one-click load into the composer |
 | **Checklist** | Four groups × three checks with per-group progress, select/clear, two-step clear-all confirmation and Markdown report export |
+| **Field notes** | A fourth tab with nine starter lessons, Markdown editing and safe preview, optimistic conflict protection, an eight-snapshot history ring and a structured quick-append form |
+| **AI knowledge tool** | The host registers `plugin_forge_lessons`: an agent can search by keyword, read the handbook, list entries and append a verified reusable lesson |
 | **Interface** | Bilingual Chinese/English, adaptive light/dark theme, narrow layout, visible keyboard focus and reduced-motion support |
-| **Local-first** | No runtime network calls, third-party UI dependencies, remote fonts/images or analytics; drafts and reports stay on your machine |
+| **Local-first** | No network calls beyond the plugin's own same-origin field-notes API, no third-party UI dependencies, remote fonts/images or analytics; drafts stay in the browser and the handbook is plain Markdown on this machine |
 
 Read the [full feature guide](docs/DETAIL.md) for details and more screenshots.
 
@@ -60,7 +62,7 @@ cd dsh-plugin-forge-studio
 npm test
 ```
 
-Link the source directory into your DSH profile's bundle dependencies and reload it from **Plugins**. After installation you should see the specialist session preset, the **DSH Plugin Forge Studio** plugin entry, and its three-view studio under plugin configuration.
+Link the source directory into your DSH profile's bundle dependencies and reload it from **Plugins**. After installation you should see the specialist session preset, the **DSH Plugin Forge Studio** plugin entry, and its four-view studio under plugin configuration.
 
 ## Use it
 
@@ -87,11 +89,13 @@ client exception caused it, then fix it and run regression checks.
 2. In **Composer**, describe the goal, choose a shape, decide whether CUA is needed, and select boundaries; then generate/copy/download the brief.
 3. In **Blueprints**, search or filter routes and load one into the composer.
 4. In **Checklist**, tick the twelve checks as you produce evidence and copy/download the delivery report.
+5. Open **Field notes** to capture what actually worked. Next session, ask the agent to call `plugin_forge_lessons` with terms such as `EADDRINUSE` or `CUA`; you can also edit the same Markdown file directly.
 
 ### Data and privacy
 
-- Drafts, favourites and checkmarks live in browser `localStorage` under `dsh.pluginForge.draft.v1`.
-- Clearing site data, changing origin/port, closing a private window, or clearing data after uninstall may lose drafts. Export important briefs and reports.
+- Drafts, favourites and checkmarks live in browser `localStorage` under `dsh.pluginForge.draft.v1`. Clearing site data, changing origin/port, closing a private window, or clearing data after uninstall may lose drafts. Export important briefs and reports.
+- The host stores the field notes at `~/.dsh/plugin-forge/lessons.md` (override the directory with `DSH_PLUGIN_FORGE_DIR`). On first use it is initialised from the bundled `lessons.seed.md`. The file stays local, is not placed in browser storage and is never uploaded; up to eight history snapshots are kept beside it.
+- Field notes are plain Markdown you can back up or move in any editor. Never write access tokens, passwords, private customer data or internal credentials into them.
 - A report is a manually ticked delivery record — not an automated audit, security certification or signature.
 - The plugin does not modify the DSH installation, host source or other plugins.
 
@@ -101,27 +105,32 @@ client exception caused it, then fix it and run regression checks.
 | --- | --- |
 | ![Blueprints](docs/assets/forge-blueprints.png) | ![Checklist](docs/assets/forge-checklist.png) |
 
+![Field notes: Markdown editor, history snapshots and AI-readable handbook](docs/assets/forge-field-notes.png)
+
 ## Architecture at a glance
 
 ```text
 dsh-plugin-forge-studio/
 ├─ package.json          # public npm metadata + dsh.bundle / dsh.client declarations
 ├─ cordis.patch.yml      # preset, persona and studio rows; layer overrides by id
-├─ index.js              # host half: side-effect-free name/apply placeholder
-├─ client.js             # browser half: data, three views, CSS, slot/locale registration
+├─ index.js              # host half: field-notes store, API routes and plugin_forge_lessons tool
+├─ client.js             # browser half: data, four views, Markdown preview, CSS, slot/locale registration
+├─ lessons.seed.md       # nine starter lessons used to initialise the local handbook
 ├─ icon.svg              # plugin icon within the 32 KiB market limit
 ├─ locale/               # title/description/detail pointers used by the plugin detail page
 ├─ persona-prefix.md     # specialist preset persona and working method
 ├─ docs/                 # bilingual guides and screenshots
 ├─ market.config.json    # market categories, labels, keywords and timestamp
 ├─ index.json            # generated DSH market format 1 index
-├─ scripts/              # self-check, index builder, packer, clean-install smoke test
+├─ scripts/              # self-check, field-notes behaviour tests, index builder, packer, clean-install smoke test
 └─ .github/workflows/    # CI
 ```
 
 The prebuilt browser half registers through `window.__ModuleLoader__.load({ id, factory })` and returns `{ name, inject, apply }`. Its `apply(ctx)` registers the bilingual dictionaries with `ctx.locale.register(...)` and injects `ForgePanel` into the package-name slot via `ctx.slots.inject('plugins.bundle.config', ...)`.
 
-`index.js` exports only a name and an empty `apply()`. Preset and plugin rows are assembled from `cordis.patch.yml`; the browser half is declared by `dsh.client` and served by DSH's client entry. The two halves are intentionally different entry points.
+`ForgePanel` contains four views. Its Field notes view talks to the host through the same-origin `/api/plugin-forge` API. Writes carry `X-Plugin-Forge: 1`; each save submits the hash it read and receives a 409 conflict if another tab or tool changed the file, so stale screens never silently overwrite newer content.
+
+`index.js` exports `name`, `inject: ['webServer', 'tools']` and `apply(ctx)`. It registers authenticated `/api/plugin-forge` routes and the `plugin_forge_lessons` agent tool, and wraps registrations in `ctx.effect` for cleanup. The store serialises writes, uses atomic rename and snapshots the replaced version. The tool offers `search`, `read`, `list` and `record`; it deliberately cannot delete or rewrite the whole handbook. Preset and plugin rows are assembled from `cordis.patch.yml`; the browser half is declared by `dsh.client`. The two halves remain different entry points.
 
 All CSS is scoped under `.pf-shell` / `.pf-*` and maps DSH semantic tokens such as `--dsw-alias-bg-layer-1`, `--dsw-alias-label-primary` and `--dsw-alias-link` to internal `--pf-*` variables.
 
@@ -131,6 +140,7 @@ Requires Node.js ≥ 22.11 (tested on v24), npm and Git. Self-checks need no ins
 
 ```powershell
 npm test                  # metadata, syntax, locale parity, client and safety checks
+npm run test:lessons      # 46 field-notes checks: concurrency, conflicts, snapshots, tool and route wiring
 npm run build             # release-mode self-check (requires showcase assets)
 npm run market:index      # build index.json from HEAD + market.config.json
 npm run market:check      # verify index matches pinned source
@@ -143,7 +153,7 @@ After editing `client.js`, run `node --check client.js`, reload the plugin from 
 
 ## Acceptance checklist
 
-- [ ] Plugin entry appears and its configuration shows the v2.1 hero without a blank page or console error.
+- [ ] Plugin entry appears and its configuration shows the v3.0 hero without a blank page or console error.
 - [ ] Composer: goal, shape, CUA, boundary chips, brief generation, copy and download work.
 - [ ] Drafts survive tab/language switches and refresh when localStorage is available.
 - [ ] Blueprint search, shape/saved filters, empty-state clear, favourite count and load-into-composer work in both languages.
@@ -152,6 +162,9 @@ After editing `client.js`, run `node --check client.js`, reload the plugin from 
 - [ ] Light/dark themes are readable; around 720/560 px there is no horizontal overflow and long text wraps.
 - [ ] Tab/Enter/Space operate primary controls with visible focus; reduced motion disables continuous animation.
 - [ ] Clipboard/download denial shows a hint and never freezes the panel.
+- [ ] Field notes: the first open shows nine seeded lessons; edits survive a reload; HTML in preview is rendered as text, not executed; a stale second tab gets a conflict notice instead of overwriting silently.
+- [ ] Field notes: quick append works, history restore asks for confirmation, errors are recoverable, and an unavailable host route shows a clear message.
+- [ ] AI tool: in a new session `EADDRINUSE` returns the matching lesson; a verified append appears in both `lessons.md` and the UI; requests still require DSH authentication.
 
 ## Releasing
 
@@ -173,6 +186,9 @@ After editing `client.js`, run `node --check client.js`, reload the plugin from 
 | Detail page fails | `meta.detail` vs `docs/` filename casing; `files` allow-list; reload and reopen |
 | Missing translation | Run `npm test`; both locale dictionaries must have the same keys |
 | Draft/favourites lost | localStorage disabled, origin changed, or private session closed |
+| Field notes will not open | Confirm the v3 host half is loaded, `/api/plugin-forge/health` responds, and the profile enables the new bundle; a 2.x host had no field-notes API |
+| Saving ends in a conflict | Another tab or the AI tool changed the same file; load the latest version and merge, rather than reusing stale content |
+| Tool finds nothing | Confirm a new session loaded `plugin_forge_lessons`; multiple search terms are AND-ed, so start broad; check `~/.dsh/plugin-forge/lessons.md` |
 | Copy/download silent | Read the panel notice; clipboard needs a user gesture and downloads may be blocked in an embedded container; select text manually as fallback |
 | Clear-all does not clear immediately | Intentional two-step confirmation; press again within about 4.5 s |
 | Packed package missing files | `package.json#files`; `npm run pack:dist` audits every required entry |

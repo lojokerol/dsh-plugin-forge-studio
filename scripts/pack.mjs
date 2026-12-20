@@ -34,7 +34,7 @@ const sha256 = createHash('sha256').update(bytes).digest('hex');
 const listRun = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 if (listRun.status !== 0) throw new Error(`tar listing failed: ${listRun.stderr}`);
 const entries = listRun.stdout.split(/\r?\n/).filter(Boolean).map((x) => x.replace(/\\/g, '/'));
-const required = ['package/package.json', 'package/index.js', 'package/client.js', 'package/cordis.patch.yml', 'package/icon.svg', 'package/locale/zh.json', 'package/locale/en.json', 'package/persona-prefix.md', 'package/README.md', 'package/README.en.md', 'package/CHANGELOG.md', 'package/LICENSE', 'package/docs/DETAIL.zh.md', 'package/docs/DETAIL.md', 'package/scripts/verify.mjs', 'package/scripts/build-index.mjs', 'package/scripts/pack.mjs', 'package/scripts/smoke-install.mjs', 'package/market.config.json'];
+const required = ['package/package.json', 'package/index.js', 'package/client.js', 'package/lessons.seed.md', 'package/cordis.patch.yml', 'package/icon.svg', 'package/locale/zh.json', 'package/locale/en.json', 'package/persona-prefix.md', 'package/README.md', 'package/README.en.md', 'package/CHANGELOG.md', 'package/LICENSE', 'package/docs/DETAIL.zh.md', 'package/docs/DETAIL.md', 'package/scripts/verify.mjs', 'package/scripts/test-lessons.mjs', 'package/scripts/build-index.mjs', 'package/scripts/pack.mjs', 'package/scripts/smoke-install.mjs', 'package/market.config.json'];
 for (const entry of required) if (!entries.includes(entry)) throw new Error(`tarball is missing ${entry}`);
 for (const forbidden of ['package/.git/', 'package/node_modules/', 'package/dist/']) {
   if (entries.some((entry) => entry.startsWith(forbidden))) throw new Error(`tarball unexpectedly includes ${forbidden}`);

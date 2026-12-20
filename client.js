@@ -4,7 +4,8 @@
  *   - `window.__ModuleLoader__.load({ id, factory })` registers a browser module.
  *   - The factory may require React, but must not import undeclared Client packages.
  *   - `plugins.bundle.config` is a keyed slot: our key is the bundle package name.
- *   - All state is local to this browser; the panel never contacts a model or server.
+ *   - Brief/checklist drafts stay in this browser. The Field Notes tab talks only
+ *     to the plugin's same-origin, authenticated Markdown API on this machine.
  *
  * The file is intentionally dependency-free and prebuilt by hand, so a linked local
  * package can be reloaded by DSH without a separate bundler or build step.
@@ -20,7 +21,8 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-plugin-forge-studio';
     const STORAGE_KEY = 'dsh.pluginForge.draft.v1';
     const MODULE_NAME = 'plugin-dev-forge';
-    const FORGE_VERSION = '2.1';
+    const FORGE_VERSION = '3.0';
+    const API_BASE = '/api/plugin-forge';
     const inject = ['slots', 'locale'];
 
     // ────────────────────────────────────────────────────────────────────────
@@ -40,6 +42,7 @@ window.__ModuleLoader__.load({
       tabCompose: '任务工坊',
       tabBlueprints: '实战蓝图',
       tabAudit: '交付清单',
+      tabJournal: '经验手册',
       tabsAria: '插件工坊分区',
       editorEyebrow: 'STEP 01 · 定义问题',
       editorTitle: '把模糊想法，问成一笔清楚的任务',
@@ -71,7 +74,7 @@ window.__ModuleLoader__.load({
       noticeReset: '任务单已重置为初始状态。',
       noticeBlueprint: '已载入蓝图，补上你的具体场景即可开单。',
       noticeExample: '灵感已填入，改成你的真实场景再开工。',
-      footerRight: '草稿只保存在此浏览器 · 不上传任何内容',
+      footerRight: '本地优先 · 草稿留在浏览器，经验手册写入本机文件',
       readyLabel: '就绪度',
       ready0: '还只是灵感',
       ready1: '轮廓初现',
@@ -149,6 +152,7 @@ window.__ModuleLoader__.load({
       tabCompose: 'Brief studio',
       tabBlueprints: 'Blueprint library',
       tabAudit: 'Delivery checks',
+      tabJournal: 'Field notes',
       tabsAria: 'Plugin Forge sections',
       editorEyebrow: 'STEP 01 · FRAME THE PROBLEM',
       editorTitle: 'Turn a fuzzy idea into a crisp brief',
@@ -180,7 +184,7 @@ window.__ModuleLoader__.load({
       noticeReset: 'The brief is back to its starting state.',
       noticeBlueprint: 'Blueprint loaded. Add your specific scenario and the brief is ready.',
       noticeExample: 'Idea added. Make it your own before you start.',
-      footerRight: 'Drafts live in this browser only · nothing is uploaded',
+      footerRight: 'Local-first · drafts stay in the browser, field notes go to a local file',
       readyLabel: 'Readiness',
       ready0: 'Just an idea',
       ready1: 'Taking shape',
@@ -1395,13 +1399,627 @@ window.__ModuleLoader__.load({
     }
 
     // ────────────────────────────────────────────────────────────────────────
-    // 9. Root panel: tabs, persistence, notices
+    // 9. Field notes: editable, shared Markdown handbook
+    // ────────────────────────────────────────────────────────────────────────
+
+    const JOURNAL_COPY = {
+      zh: {
+        eyebrow: 'FIELD NOTES · 经验手册',
+        title: '把踩过的坑，写成下一次的捷径。',
+        lead: '一份真正属于你的插件开发手册。你可以直接编辑 Markdown，也可以让 AI 在验证后追加一条可复用的经验；下次开工，先读它，再动手。',
+        stamp: 'LOCAL MARKDOWN · SHARED WITH AGENT',
+        loading: '正在打开本机经验手册…',
+        loadFailed: '暂时读不到经验手册。请确认插件已启用，然后重试。',
+        retry: '重新加载',
+        copyPath: '复制文件路径',
+        copiedPath: '文件路径已复制到剪贴板。',
+        copyFailed: '复制失败，请手动选中文件路径。',
+        statLessons: '条经验',
+        statSize: 'Markdown 大小',
+        saved: '已与磁盘同步',
+        unsaved: '有未保存修改',
+        saving: '正在写入磁盘…',
+        viewAria: '经验手册视图',
+        edit: '编辑',
+        preview: '预览',
+        refresh: '刷新',
+        discard: '放弃修改',
+        save: '保存到磁盘',
+        saveHint: 'Ctrl / ⌘ + S',
+        editorAria: '经验手册 Markdown 编辑器',
+        editorMeta: 'Markdown · UTF-8 · 写入本机文件',
+        previewAria: '经验手册渲染预览',
+        previewEmpty: '还没有可预览的内容。切回「编辑」写下第一条经验吧。',
+        noticeSaved: '经验手册已保存到本机文件。',
+        noticeNoChange: '内容与磁盘版本一致，无需重复保存。',
+        noticeDiscarded: '已放弃未保存修改，恢复为磁盘上的版本。',
+        noticeRefreshed: '已从磁盘重新读取经验手册。',
+        noticeRefreshDirty: '当前有未保存修改。请先保存，或点击「放弃修改」，再刷新。',
+        noticeSynced: '发现另一处更新，已同步磁盘上的最新版本。',
+        noticeRecorded: '已追加到经验手册，并保存上一版快照。',
+        noticeRestored: '已恢复所选历史版本，原版本也已保留为快照。',
+        errorNetwork: '连接不到本机插件服务。请确认 DSH 正在运行、插件已启用。',
+        errorEmpty: '经验手册不能为空。至少保留一个标题和一条经验。',
+        errorTooLarge: '手册超过 220 KiB 上限，请归档旧内容或精简后再保存。',
+        errorSave: '保存失败，请稍后重试。你的编辑仍留在输入框中。',
+        errorRecordTitle: '请先写一个清晰的标题。',
+        errorRecordLesson: '请把可复用的经验写清楚，至少 4 个字符。',
+        errorRecord: '这条经验没有写入成功，请检查内容后重试。',
+        conflictTitle: '磁盘上的手册已经变化',
+        conflictDesc: '另一个标签页、编辑器或 AI 刚写入了新内容。为避免覆盖，本次保存已暂停。你可以载入磁盘版本，或保留当前草稿并明确覆盖。',
+        conflictLoad: '载入磁盘版本',
+        conflictForce: '用我的草稿覆盖',
+        noticeConflictLoaded: '已载入磁盘上的最新版，可以继续编辑。',
+        dirtyRefresh: '先保存修改，再刷新。',
+        recordTitle: '快速沉淀一条',
+        recordLead: '让 AI 也查得到的经验。只写结论、做法和证据，不贴密钥或整段日志。',
+        recordGuard: '请先保存或放弃当前编辑，再追加新经验。',
+        titleLabel: '结论式标题',
+        titlePlaceholder: '例如：Client 样式必须限定在自有根节点',
+        contextLabel: '场景（可选）',
+        contextPlaceholder: '在什么版本、哪个组件、遇到什么现象？',
+        lessonLabel: '可复用的经验',
+        lessonPlaceholder: '写清做法、原因和边界条件，让别人能直接照着做。',
+        evidenceLabel: '验证证据（可选）',
+        evidencePlaceholder: '真实命令、测试名、截图或实机观察到的行为…',
+        tagsLabel: '标签（可选）',
+        tagsPlaceholder: '用逗号分隔，如 CUA, Host API, 发布',
+        recordAction: '追加经验',
+        recording: '正在写入…',
+        privacy: '手册只保存在这台电脑上。请勿写入令牌、Cookie 或私人数据。',
+        historyTitle: '版本回退',
+        historyLead: '每次真实修改前，都会自动留存上一版。最多保留最近 8 个快照。',
+        historyEmpty: '还没有历史快照。第一次保存或追加后，这里会出现上一版。',
+        historySelect: '选择要恢复的版本',
+        restore: '恢复这个版本',
+        confirmRestore: '再次点击，确认恢复',
+        historyDirty: '先保存或放弃当前编辑，再恢复历史版本。',
+        snapshot: '快照',
+      },
+      en: {
+        eyebrow: 'FIELD NOTES · LESSON HANDBOOK',
+        title: 'Turn hard-won lessons into the next shortcut.',
+        lead: 'A practical handbook that belongs to you. Edit Markdown directly, or let the AI append a reusable lesson after it verifies a fix. Next time, read first — then build.',
+        stamp: 'LOCAL MARKDOWN · SHARED WITH AGENT',
+        loading: 'Opening your local handbook…',
+        loadFailed: 'The handbook is not reachable right now. Make sure the plugin is enabled, then try again.',
+        retry: 'Load again',
+        copyPath: 'Copy file path',
+        copiedPath: 'File path copied to the clipboard.',
+        copyFailed: 'Copy failed. Select the file path and copy it manually.',
+        statLessons: 'lessons',
+        statSize: 'Markdown size',
+        saved: 'Synced with disk',
+        unsaved: 'Unsaved changes',
+        saving: 'Writing to disk…',
+        viewAria: 'Field notes view',
+        edit: 'Edit',
+        preview: 'Preview',
+        refresh: 'Refresh',
+        discard: 'Discard changes',
+        save: 'Save to disk',
+        saveHint: 'Ctrl / ⌘ + S',
+        editorAria: 'Field notes Markdown editor',
+        editorMeta: 'Markdown · UTF-8 · saved to a local file',
+        previewAria: 'Rendered field notes preview',
+        previewEmpty: 'Nothing to preview yet. Switch to Edit and write your first lesson.',
+        noticeSaved: 'Field notes saved to the local Markdown file.',
+        noticeNoChange: 'Already identical to the disk version — no need to save again.',
+        noticeDiscarded: 'Unsaved edits discarded. Restored the version from disk.',
+        noticeRefreshed: 'Reloaded field notes from disk.',
+        noticeRefreshDirty: 'You have unsaved edits. Save or discard them before refreshing.',
+        noticeSynced: 'A newer version was found elsewhere and loaded from disk.',
+        noticeRecorded: 'Lesson appended and the previous version kept as a snapshot.',
+        noticeRestored: 'Selected version restored; the version it replaced is kept as a snapshot too.',
+        errorNetwork: 'Cannot reach the local plugin service. Check that DSH is running and the plugin is enabled.',
+        errorEmpty: 'The handbook cannot be empty. Keep at least a heading and one lesson.',
+        errorTooLarge: 'The handbook exceeds the 220 KiB limit. Archive old notes or shorten it first.',
+        errorSave: 'The save did not complete. Your edits are still in the editor — try again.',
+        errorRecordTitle: 'Add a clear, conclusion-style title first.',
+        errorRecordLesson: 'Describe the reusable lesson in at least 4 characters.',
+        errorRecord: 'The lesson was not saved. Check the fields and try again.',
+        conflictTitle: 'The handbook on disk has changed',
+        conflictDesc: 'Another tab, editor, or AI just wrote new content. To avoid silent data loss, this save is paused. Load the disk version, or keep your draft and overwrite explicitly.',
+        conflictLoad: 'Load disk version',
+        conflictForce: 'Overwrite with my draft',
+        noticeConflictLoaded: 'The latest disk version is loaded and ready to edit.',
+        dirtyRefresh: 'Save your edits before refreshing.',
+        recordTitle: 'Capture a lesson',
+        recordLead: 'Write something the AI can find later. State the takeaway, the practice, and the evidence — no secrets or raw logs.',
+        recordGuard: 'Save or discard your current edits before adding a new lesson.',
+        titleLabel: 'Conclusion-style title',
+        titlePlaceholder: 'e.g. Scope Client styles under your own root',
+        contextLabel: 'Context (optional)',
+        contextPlaceholder: 'Which version, component, or symptom does this apply to?',
+        lessonLabel: 'Reusable lesson',
+        lessonPlaceholder: 'Explain the practice, the reason, and the boundaries so someone else can apply it.',
+        evidenceLabel: 'Evidence (optional)',
+        evidencePlaceholder: 'Real command, test name, screenshot, or observed behaviour…',
+        tagsLabel: 'Tags (optional)',
+        tagsPlaceholder: 'Comma separated, e.g. CUA, Host API, release',
+        recordAction: 'Append lesson',
+        recording: 'Writing…',
+        privacy: 'This handbook stays on this machine. Never paste tokens, cookies, or private data.',
+        historyTitle: 'Version history',
+        historyLead: 'Every real change snapshots the previous version first. The latest 8 snapshots are kept.',
+        historyEmpty: 'No snapshots yet. After your first save or append, the previous version will appear here.',
+        historySelect: 'Choose a version to restore',
+        restore: 'Restore this version',
+        confirmRestore: 'Click again to confirm restore',
+        historyDirty: 'Save or discard your current edits before restoring a version.',
+        snapshot: 'snapshot',
+      },
+    };
+
+    async function journalRequest(path, options = {}) {
+      const method = options.method || 'GET';
+      const headers = { Accept: 'application/json' };
+      if (options.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        headers['X-Plugin-Forge'] = '1';
+      }
+      let response;
+      try {
+        response = await fetch(API_BASE + path, {
+          method, headers, credentials: 'same-origin', cache: 'no-store',
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        });
+      } catch (cause) {
+        const error = new Error('network');
+        error.code = 'NETWORK';
+        error.cause = cause;
+        throw error;
+      }
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (!response.ok || payload?.ok === false) {
+        const error = new Error(payload?.message || ('HTTP ' + response.status));
+        error.code = payload?.code || ('HTTP_' + response.status);
+        error.status = response.status;
+        error.current = payload?.current || null;
+        throw error;
+      }
+      return payload;
+    }
+
+    function formatSnapshotTime(iso, lang) {
+      try {
+        return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'zh-CN', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+        }).format(new Date(iso));
+      } catch {
+        return String(iso || '').slice(0, 19).replace('T', ' ');
+      }
+    }
+
+    function inlineMarkdown(text, keyPrefix) {
+      const nodes = [];
+      const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
+      let last = 0;
+      let index = 0;
+      let match;
+      while ((match = pattern.exec(text)) !== null) {
+        if (match.index > last) nodes.push(text.slice(last, match.index));
+        const token = match[0];
+        const key = keyPrefix + '-i' + (index++);
+        if (token.startsWith('**')) {
+          nodes.push(h('strong', { key }, token.slice(2, -2)));
+        } else if (token.startsWith('`')) {
+          nodes.push(h('code', { key, className: 'pf-md-inline-code' }, token.slice(1, -1)));
+        } else {
+          const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
+          if (link) nodes.push(h('a', { key, href: link[2], target: '_blank', rel: 'noopener noreferrer' }, link[1]));
+          else nodes.push(token);
+        }
+        last = match.index + token.length;
+      }
+      if (last < text.length) nodes.push(text.slice(last));
+      return nodes.length ? nodes : [''];
+    }
+
+    function MarkdownPreview({ text, copy }) {
+      const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+      const out = [];
+      let fence = false;
+      let codeLines = [];
+      const flushCode = (key) => {
+        if (!codeLines.length) return;
+        out.push(h('pre', { key, className: 'pf-md-pre' }, h('code', null, codeLines.join('\n'))));
+        codeLines = [];
+      };
+      if (!lines.some((line) => line.trim())) {
+        return h('div', { className: 'pf-journal-empty', role: 'document', 'aria-label': copy.previewAria }, copy.previewEmpty);
+      }
+      lines.forEach((line, index) => {
+        if (line.trim().startsWith('```')) {
+          if (fence) {
+            flushCode('code-' + index);
+            fence = false;
+          } else {
+            fence = true;
+          }
+          return;
+        }
+        if (fence) {
+          codeLines.push(line);
+          return;
+        }
+        if (!line.trim()) {
+          out.push(h('div', { key: 'space-' + index, className: 'pf-md-space', 'aria-hidden': 'true' }));
+          return;
+        }
+        const heading = /^(#{1,4})\s+(.+)$/.exec(line);
+        if (heading) {
+          const level = Math.min(4, Math.max(2, heading[1].length + 1));
+          out.push(h('h' + level, { key: 'h-' + index, className: 'pf-md-h pf-md-h' + level }, inlineMarkdown(heading[2], 'h' + index)));
+          return;
+        }
+        if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
+          out.push(h('hr', { key: 'hr-' + index, className: 'pf-md-hr' }));
+          return;
+        }
+        const quote = /^>\s?(.*)$/.exec(line);
+        if (quote) {
+          out.push(h('blockquote', { key: 'q-' + index, className: 'pf-md-quote' }, inlineMarkdown(quote[1], 'q' + index)));
+          return;
+        }
+        const task = /^\s*[-*]\s+\[([ xX])\]\s+(.*)$/.exec(line);
+        if (task) {
+          const done = task[1].toLowerCase() === 'x';
+          out.push(h('div', { key: 'task-' + index, className: 'pf-md-task', 'data-done': done },
+            h('span', { className: 'pf-md-box', 'aria-hidden': 'true' }, done ? '✓' : ''),
+            h('span', null, inlineMarkdown(task[2], 't' + index)),
+          ));
+          return;
+        }
+        const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+        if (bullet) {
+          out.push(h('div', { key: 'li-' + index, className: 'pf-md-li' },
+            h('span', { className: 'pf-md-bullet', 'aria-hidden': 'true' }), h('span', null, inlineMarkdown(bullet[1], 'l' + index))));
+          return;
+        }
+        const numbered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
+        if (numbered) {
+          out.push(h('div', { key: 'ol-' + index, className: 'pf-md-li pf-md-ol' },
+            h('span', { className: 'pf-md-num', 'aria-hidden': 'true' }, numbered[1] + '.'), h('span', null, inlineMarkdown(numbered[2], 'o' + index))));
+          return;
+        }
+        out.push(h('p', { key: 'p-' + index, className: 'pf-md-p' }, inlineMarkdown(line, 'p' + index)));
+      });
+      if (fence) flushCode('code-end');
+      return h('div', { className: 'pf-md', role: 'document', 'aria-label': copy.previewAria }, out);
+    }
+
+    function Journal({ lang }) {
+      const c = JOURNAL_COPY[lang] || JOURNAL_COPY.zh;
+      const [doc, setDoc] = useState(null);
+      const [draft, setDraft] = useState('');
+      const [status, setStatus] = useState('loading');
+      const [view, setView] = useState('edit');
+      const [notice, setNotice] = useState(null);
+      const [busy, setBusy] = useState(false);
+      const [conflict, setConflict] = useState(null);
+      const [historyName, setHistoryName] = useState('');
+      const [armedRestore, setArmedRestore] = useState(false);
+      const [form, setForm] = useState({ title: '', context: '', lesson: '', evidence: '', tags: '' });
+      const docRef = useRef(null);
+      const dirtyRef = useRef(false);
+      const dirty = Boolean(doc) && draft !== doc.content;
+      docRef.current = doc;
+      dirtyRef.current = dirty;
+
+      const adopt = (data) => {
+        setDoc(data);
+        setDraft(data.content);
+        setHistoryName((data.history && data.history[0] && data.history[0].name) || '');
+        setArmedRestore(false);
+        setConflict(null);
+      };
+
+      async function load(silent = false) {
+        if (!silent) setStatus('loading');
+        try {
+          const data = await journalRequest('/lessons');
+          if (silent && dirtyRef.current) return;
+          adopt(data);
+          setStatus('ready');
+          if (silent) setNotice({ tone: 'info', text: c.noticeSynced });
+        } catch (error) {
+          if (silent && docRef.current) return;
+          setStatus('error');
+        }
+      }
+
+      useEffect(() => {
+        void load();
+        const timer = window.setInterval(() => {
+          if (dirtyRef.current || !docRef.current) return;
+          journalRequest('/lessons').then((data) => {
+            if (dirtyRef.current || !docRef.current || data.hash === docRef.current.hash) return;
+            adopt(data);
+            setStatus('ready');
+            setNotice({ tone: 'info', text: c.noticeSynced });
+          }).catch(() => {});
+        }, 8000);
+        return () => window.clearInterval(timer);
+      }, []);
+
+      async function save(force = false) {
+        if (!doc || busy) return;
+        if (!draft.trim()) {
+          setNotice({ tone: 'warn', text: c.errorEmpty });
+          return;
+        }
+        if (new Blob([draft]).size > 220 * 1024) {
+          setNotice({ tone: 'warn', text: c.errorTooLarge });
+          return;
+        }
+        setBusy(true);
+        setNotice(null);
+        try {
+          const data = await journalRequest('/lessons', {
+            method: 'PUT', body: { content: draft, baseHash: doc.hash, force: force === true },
+          });
+          adopt(data);
+          setNotice({ tone: 'ok', text: data.saved ? c.noticeSaved : c.noticeNoChange });
+        } catch (error) {
+          if (error.code === 'CONFLICT' && error.current) {
+            setConflict(error.current);
+          } else if (error.code === 'NETWORK') {
+            setNotice({ tone: 'warn', text: c.errorNetwork });
+          } else {
+            setNotice({ tone: 'warn', text: error.message || c.errorSave });
+          }
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function refresh() {
+        if (dirty) {
+          setNotice({ tone: 'warn', text: c.noticeRefreshDirty });
+          return;
+        }
+        setNotice(null);
+        await load(false);
+        if (status === 'ready') setNotice({ tone: 'info', text: c.noticeRefreshed });
+      }
+
+      function discard() {
+        if (!doc) return;
+        setDraft(doc.content);
+        setConflict(null);
+        setNotice({ tone: 'info', text: c.noticeDiscarded });
+      }
+
+      function loadConflictVersion() {
+        if (!conflict || !doc) return;
+        const merged = { ...doc, ...conflict };
+        setDoc(merged);
+        setDraft(merged.content);
+        setConflict(null);
+        setNotice({ tone: 'info', text: c.noticeConflictLoaded });
+        void load(true);
+      }
+
+      async function copyPath() {
+        if (!doc) return;
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('clipboard');
+          await navigator.clipboard.writeText(doc.path);
+          setNotice({ tone: 'ok', text: c.copiedPath });
+        } catch {
+          setNotice({ tone: 'warn', text: c.copyFailed });
+        }
+      }
+
+      async function appendLesson() {
+        if (!doc || busy) return;
+        if (dirty) {
+          setNotice({ tone: 'warn', text: c.recordGuard });
+          return;
+        }
+        if (form.title.trim().length < 4) {
+          setNotice({ tone: 'warn', text: c.errorRecordTitle });
+          return;
+        }
+        if (form.lesson.trim().length < 4) {
+          setNotice({ tone: 'warn', text: c.errorRecordLesson });
+          return;
+        }
+        setBusy(true);
+        setNotice(null);
+        try {
+          const data = await journalRequest('/lessons/record', {
+            method: 'POST',
+            body: { ...form, tags: form.tags.split(/[,，]+/).map((tag) => tag.trim()).filter(Boolean) },
+          });
+          adopt(data);
+          setForm({ title: '', context: '', lesson: '', evidence: '', tags: '' });
+          setNotice({ tone: 'ok', text: c.noticeRecorded });
+        } catch (error) {
+          setNotice({ tone: 'warn', text: error.code === 'NETWORK' ? c.errorNetwork : (error.message || c.errorRecord) });
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function restoreSnapshot() {
+        if (!doc || busy || !historyName) return;
+        if (dirty) {
+          setNotice({ tone: 'warn', text: c.historyDirty });
+          return;
+        }
+        if (!armedRestore) {
+          setArmedRestore(true);
+          return;
+        }
+        setBusy(true);
+        setNotice(null);
+        try {
+          const data = await journalRequest('/lessons/restore', {
+            method: 'POST', body: { name: historyName, baseHash: doc.hash },
+          });
+          adopt(data);
+          setNotice({ tone: 'ok', text: c.noticeRestored });
+        } catch (error) {
+          if (error.code === 'CONFLICT' && error.current) setConflict(error.current);
+          else setNotice({ tone: 'warn', text: error.code === 'NETWORK' ? c.errorNetwork : (error.message || c.errorSave) });
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      function onRootKeyDown(event) {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          if (!busy) void save();
+        }
+      }
+
+      function setField(key, value) {
+        setForm((previous) => ({ ...previous, [key]: value }));
+      }
+
+      const lessonCount = (draft.match(/^###\s+/gm) || []).length;
+      const lineCount = draft ? draft.split('\n').length : 0;
+      const history = (doc && doc.history) || [];
+      const currentNotice = notice;
+
+      return h('div', {
+        id: 'pf-panel-journal', className: 'pf-journal pf-panel', role: 'tabpanel', 'aria-labelledby': 'pf-tab-journal', onKeyDown: onRootKeyDown,
+      },
+        h('div', { className: 'pf-journal-head' },
+          h('div', null,
+            h('p', { className: 'pf-eyebrow' }, c.eyebrow),
+            h('h3', { className: 'pf-h3' }, c.title),
+            h('p', { className: 'pf-lead' }, c.lead),
+          ),
+          h('span', { className: 'pf-library-mark' }, h(Icon, { name: 'book', size: 13 }), c.stamp),
+        ),
+
+        status === 'loading' ? h('div', { className: 'pf-card pf-journal-state', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: 'pf-journal-loader', 'aria-hidden': 'true' }), h('p', null, c.loading)) : null,
+
+        status === 'error' ? h('div', { className: 'pf-card pf-journal-state pf-journal-error', role: 'alert' },
+          h('span', { className: 'pf-journal-state-icon' }, h(Icon, { name: 'alert', size: 22 })),
+          h('h4', null, c.loadFailed),
+          h('button', { type: 'button', className: 'pf-btn-primary', onClick: () => void load(false) }, h(Icon, { name: 'reset', size: 14 }), c.retry)) : null,
+
+        status === 'ready' && doc ? h(React.Fragment, null,
+          h('div', { className: 'pf-card pf-journal-top' },
+            h('div', { className: 'pf-journal-meta' },
+              h('div', { className: 'pf-journal-pathwrap' },
+                h('span', { className: 'pf-journal-badge' }, h(Icon, { name: 'file', size: 12 }), 'LOCAL MARKDOWN'),
+                h('code', { className: 'pf-journal-path', title: doc.path }, doc.path),
+                h('button', { type: 'button', className: 'pf-journal-iconbtn', onClick: () => void copyPath(), title: c.copyPath, 'aria-label': c.copyPath }, h(Icon, { name: 'copy', size: 13 })),
+              ),
+              h('div', { className: 'pf-journal-stats' },
+                h('span', { className: 'pf-journal-stat' }, h('strong', null, String(doc.lessonCount)), h('span', null, c.statLessons)),
+                h('span', { className: 'pf-journal-stat' }, h('strong', null, (doc.bytes / 1024).toFixed(1) + ' KiB'), h('span', null, c.statSize)),
+                h('span', { className: 'pf-journal-save', 'data-dirty': dirty, 'aria-live': 'polite' },
+                  h('i', { 'aria-hidden': 'true' }), busy ? c.saving : dirty ? c.unsaved : c.saved),
+              ),
+            ),
+            h('div', { className: 'pf-journal-toolbar' },
+              h('div', { className: 'pf-journal-segment', role: 'group', 'aria-label': c.viewAria },
+                h('button', { type: 'button', 'aria-pressed': view === 'edit', onClick: () => setView('edit') }, h(Icon, { name: 'code', size: 13 }), c.edit),
+                h('button', { type: 'button', 'aria-pressed': view === 'preview', onClick: () => setView('preview') }, h(Icon, { name: 'book', size: 13 }), c.preview),
+              ),
+              h('div', { className: 'pf-journal-actions' },
+                h('button', { type: 'button', className: 'pf-btn-ghost', onClick: () => void refresh(), disabled: busy }, h(Icon, { name: 'reset', size: 13 }), c.refresh),
+                h('button', { type: 'button', className: 'pf-btn-quiet', onClick: discard, disabled: !dirty || busy }, c.discard),
+                h('button', { type: 'button', className: 'pf-btn-primary', onClick: () => void save(), disabled: busy || !dirty, title: c.saveHint },
+                  h(Icon, { name: 'check', size: 14, strokeWidth: 2.4 }), busy ? c.saving : c.save),
+              ),
+            ),
+          ),
+
+          conflict ? h('div', { className: 'pf-journal-banner', 'data-tone': 'conflict', role: 'alert' },
+            h(Icon, { name: 'alert', size: 17 }),
+            h('div', { className: 'pf-journal-banner-copy' }, h('strong', null, c.conflictTitle), h('p', null, c.conflictDesc)),
+            h('div', { className: 'pf-journal-banner-actions' },
+              h('button', { type: 'button', className: 'pf-btn-ghost', onClick: loadConflictVersion, disabled: busy }, c.conflictLoad),
+              h('button', { type: 'button', className: 'pf-btn-danger', onClick: () => void save(true), disabled: busy }, c.conflictForce),
+            ),
+          ) : null,
+
+          currentNotice ? h('div', { className: 'pf-notice pf-journal-notice', 'data-tone': currentNotice.tone, role: 'status', 'aria-live': 'polite' },
+            h(Icon, { name: currentNotice.tone === 'ok' ? 'check' : currentNotice.tone === 'warn' ? 'alert' : 'info', size: 14 }),
+            h('span', null, currentNotice.text)) : null,
+
+          h('div', { className: 'pf-journal-grid' },
+            h('section', { className: 'pf-card pf-journal-main', 'aria-label': c.eyebrow },
+              h('div', { className: 'pf-journal-editorbar' },
+                h('span', { className: 'pf-journal-doc-title' }, h(Icon, { name: 'file', size: 13 }), 'lessons.md'),
+                h('span', { className: 'pf-journal-metaline' }, lessonCount + ' ' + c.statLessons + ' · ' + lineCount + ' lines · ' + c.editorMeta),
+              ),
+              view === 'edit' ? h('textarea', {
+                id: 'pf-journal-editor', className: 'pf-journal-editor', value: draft, spellCheck: false,
+                'aria-label': c.editorAria, onChange: (event) => { setDraft(event.target.value); if (conflict) setConflict(null); setNotice(null); },
+              }) : h('div', { className: 'pf-journal-preview' }, h(MarkdownPreview, { text: draft, copy: c })),
+            ),
+
+            h('aside', { className: 'pf-journal-side' },
+              h('section', { className: 'pf-card pf-journal-sidecard' },
+                h('div', { className: 'pf-journal-cardhead' },
+                  h('span', { className: 'pf-journal-cardicon pf-tone-amber' }, h(Icon, { name: 'bolt', size: 16 })),
+                  h('div', null, h('h4', null, c.recordTitle), h('p', null, c.recordLead)),
+                ),
+                dirty ? h('p', { className: 'pf-journal-guard' }, c.recordGuard) : null,
+                h('label', { className: 'pf-journal-field' }, h('span', null, c.titleLabel),
+                  h('input', { className: 'pf-journal-input', type: 'text', value: form.title, maxLength: 100, placeholder: c.titlePlaceholder, onChange: (event) => setField('title', event.target.value), disabled: busy || dirty })),
+                h('label', { className: 'pf-journal-field' }, h('span', null, c.contextLabel),
+                  h('textarea', { className: 'pf-journal-input pf-journal-input-small', value: form.context, maxLength: 600, placeholder: c.contextPlaceholder, onChange: (event) => setField('context', event.target.value), disabled: busy || dirty })),
+                h('label', { className: 'pf-journal-field' }, h('span', null, c.lessonLabel),
+                  h('textarea', { className: 'pf-journal-input', value: form.lesson, maxLength: 2400, placeholder: c.lessonPlaceholder, onChange: (event) => setField('lesson', event.target.value), disabled: busy || dirty })),
+                h('label', { className: 'pf-journal-field' }, h('span', null, c.evidenceLabel),
+                  h('textarea', { className: 'pf-journal-input pf-journal-input-small', value: form.evidence, maxLength: 600, placeholder: c.evidencePlaceholder, onChange: (event) => setField('evidence', event.target.value), disabled: busy || dirty })),
+                h('label', { className: 'pf-journal-field' }, h('span', null, c.tagsLabel),
+                  h('input', { className: 'pf-journal-input', type: 'text', value: form.tags, maxLength: 160, placeholder: c.tagsPlaceholder, onChange: (event) => setField('tags', event.target.value), disabled: busy || dirty })),
+                h('button', { type: 'button', className: 'pf-btn-primary pf-journal-recordbtn', onClick: () => void appendLesson(), disabled: busy || dirty }, h(Icon, { name: 'spark', size: 13 }), busy ? c.recording : c.recordAction),
+                h('p', { className: 'pf-journal-privacy' }, h(Icon, { name: 'shield', size: 12 }), c.privacy),
+              ),
+
+              h('section', { className: 'pf-card pf-journal-sidecard pf-journal-history' },
+                h('div', { className: 'pf-journal-cardhead' },
+                  h('span', { className: 'pf-journal-cardicon pf-tone-cyan' }, h(Icon, { name: 'clock', size: 16 })),
+                  h('div', null, h('h4', null, c.historyTitle), h('p', null, c.historyLead)),
+                ),
+                history.length ? h(React.Fragment, null,
+                  h('label', { className: 'pf-journal-field' },
+                    h('span', null, c.historySelect),
+                    h('select', {
+                      className: 'pf-journal-input pf-journal-select', value: historyName,
+                      onChange: (event) => { setHistoryName(event.target.value); setArmedRestore(false); }, disabled: busy || dirty,
+                    }, history.map((item) => h('option', { key: item.name, value: item.name }, formatSnapshotTime(item.savedAt, lang) + ' · ' + (item.size / 1024).toFixed(1) + ' KiB'))),
+                  ),
+                  h('button', {
+                    type: 'button', className: 'pf-btn-ghost pf-journal-restore', 'data-armed': armedRestore,
+                    onClick: () => void restoreSnapshot(), disabled: busy || dirty || !historyName,
+                  }, h(Icon, { name: 'reset', size: 13 }), armedRestore ? c.confirmRestore : c.restore),
+                ) : h('p', { className: 'pf-journal-empty' }, c.historyEmpty),
+                dirty ? h('p', { className: 'pf-journal-privacy' }, c.historyDirty) : null,
+              ),
+            ),
+          ),
+        ) : null,
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 10. Root panel: tabs, persistence, notices
     // ────────────────────────────────────────────────────────────────────────
 
     const TABS = [
       { id: 'composer', icon: 'spark', label: 'tabCompose' },
       { id: 'blueprints', icon: 'book', label: 'tabBlueprints', badge: '04' },
       { id: 'audit', icon: 'shield', label: 'tabAudit' },
+      { id: 'journal', icon: 'file', label: 'tabJournal' },
     ];
 
     function ForgePanel({ t }) {
@@ -1538,6 +2156,7 @@ window.__ModuleLoader__.load({
               h('span', null, t(tab.label)),
               tab.id === 'blueprints' ? h('span', { className: 'pf-tab-count' }, '04') : null,
               tab.id === 'audit' ? h('span', { className: 'pf-tab-count', 'data-nonzero': checkedCount > 0 }, checkedCount + '/' + CHECK_TOTAL) : null,
+              tab.id === 'journal' ? h('span', { className: 'pf-tab-count' }, 'MD') : null,
             );
           })),
           h('span', { className: 'pf-tab-note', 'aria-hidden': 'true' }, h('span', { className: 'pf-live-dot' }), 'FORGE / LOCAL STUDIO'),
@@ -1546,7 +2165,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pf-view', key: state.tab },
           state.tab === 'composer' ? h(Composer, { t, lang, state, update, resetComposer, notice, setNotice })
             : state.tab === 'blueprints' ? h(Blueprints, { t, lang, useBlueprint, favorites: state.favorites, onToggleFavorite: toggleFavorite })
-              : h(Checklist, { t, lang, state, toggleCheck, resetChecks, onToggleGroup: toggleGroup, notify: setReportNotice, notice: reportNotice }),
+              : state.tab === 'journal' ? h(Journal, { lang })
+                : h(Checklist, { t, lang, state, toggleCheck, resetChecks, onToggleGroup: toggleGroup, notify: setReportNotice, notice: reportNotice }),
         ),
 
         h('footer', { className: 'pf-footer' },
@@ -1990,6 +2610,144 @@ window.__ModuleLoader__.load({
   .pf-mini-action{padding:2px 4px;font-size:8.5px;}
   .pf-group-progress{margin-bottom:7px;}
   .pf-btn-quiet-danger[data-armed="true"]{border-color:color-mix(in srgb,var(--pf-pink) 42%,transparent);}
+}
+
+/* ── 10. Field notes · editable Markdown handbook ─────────────────────────── */
+.pf-journal{min-width:0;}
+.pf-journal-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:8px 8px 17px;}
+.pf-journal-head>div:first-child{min-width:0;}
+.pf-journal-head .pf-h3{font-size:23px;margin:7px 0 6px !important;}
+.pf-journal-head .pf-lead{margin-bottom:0 !important;}
+.pf-journal-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;min-height:300px;padding:42px 24px;text-align:center;color:var(--pf-muted);font-size:12px;line-height:1.7;}
+.pf-journal-state p{margin:0 !important;}
+.pf-journal-loader{width:30px;height:30px;border-radius:50%;border:2px solid color-mix(in srgb,var(--pf-cyan) 18%,transparent);border-top-color:var(--pf-cyan);animation:pf-journal-turn .85s linear infinite;}
+.pf-journal-error{background:radial-gradient(90% 110% at 50% 0%,color-mix(in srgb,var(--pf-amber) 11%,transparent),transparent 70%),var(--pf-panel);}
+.pf-journal-state-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;border:1px solid color-mix(in srgb,var(--pf-amber) 26%,transparent);background:color-mix(in srgb,var(--pf-amber) 10%,transparent);color:var(--pf-amber);}
+.pf-journal-error h4{margin:0 !important;color:var(--pf-ink);font-size:15px;font-weight:650;line-height:1.5;}
+.pf-journal-top{overflow:hidden;padding:14px 16px 15px;border-color:color-mix(in srgb,var(--pf-violet) 22%,var(--pf-border-soft));background:linear-gradient(135deg,color-mix(in srgb,var(--pf-violet) 9%,var(--pf-panel)),color-mix(in srgb,var(--pf-cyan) 4%,var(--pf-panel)) 60%,var(--pf-panel));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 7%,transparent),0 16px 34px -28px color-mix(in srgb,var(--pf-violet) 60%,transparent);}
+.pf-journal-meta{display:grid;gap:10px;min-width:0;}
+.pf-journal-pathwrap{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;}
+.pf-journal-badge{display:inline-flex;align-items:center;gap:6px;flex:none;padding:4px 8px;border:1px solid color-mix(in srgb,var(--pf-cyan) 24%,transparent);border-radius:7px;background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);color:var(--pf-cyan);font:650 9px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;white-space:nowrap;}
+.pf-journal-path{flex:1 1 240px;min-width:0;padding:4px 8px;border:1px solid var(--pf-border-soft);border-radius:7px;background:color-mix(in srgb,var(--pf-bg) 74%,transparent);color:color-mix(in srgb,var(--pf-ink) 82%,var(--pf-muted));font:500 10.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;unicode-bidi:plaintext;user-select:all;}
+.pf-journal-iconbtn{appearance:none;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:1px solid var(--pf-border-soft);border-radius:8px;background:color-mix(in srgb,var(--pf-ink) 3%,transparent);color:var(--pf-muted);cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;}
+.pf-journal-iconbtn:hover{color:var(--pf-cyan);border-color:color-mix(in srgb,var(--pf-cyan) 36%,var(--pf-border));background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);transform:translateY(-1px);}
+.pf-journal-iconbtn:active{transform:translateY(0) scale(.96);}
+.pf-journal-stats{display:flex;align-items:center;flex-wrap:wrap;gap:7px 18px;}
+.pf-journal-stat{display:inline-flex;align-items:baseline;gap:5px;color:var(--pf-muted);font-size:10.5px;line-height:1.5;}
+.pf-journal-stat strong{color:var(--pf-ink);font:650 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-journal-save{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--pf-muted);font-size:10.5px;line-height:1.5;white-space:nowrap;}
+.pf-journal-save i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pf-cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-cyan) 13%,transparent);}
+.pf-journal-save[data-dirty="true"]{color:var(--pf-amber);}
+.pf-journal-save[data-dirty="true"] i{background:var(--pf-amber);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-amber) 15%,transparent);animation:pf-journal-pulse 1.9s ease-in-out infinite;}
+.pf-journal-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;margin-top:13px;padding-top:12px;border-top:1px solid var(--pf-border-soft);}
+.pf-journal-segment{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--pf-border-soft);border-radius:10px;background:color-mix(in srgb,var(--pf-bg) 66%,transparent);}
+.pf-journal-segment button{appearance:none;display:inline-flex;align-items:center;gap:5px;min-height:29px;padding:5px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--pf-muted);font-size:11px;font-weight:600;line-height:1.3;cursor:pointer;transition:color .16s ease,background .16s ease,border-color .16s ease;}
+.pf-journal-segment button:hover{color:var(--pf-ink);}
+.pf-journal-segment button[aria-pressed="true"]{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-violet) 34%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-violet) 14%,var(--pf-panel2));box-shadow:0 6px 14px -12px color-mix(in srgb,var(--pf-violet) 62%,transparent);}
+.pf-journal-segment button[aria-pressed="true"] svg{color:var(--pf-cyan);}
+.pf-journal-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;}
+.pf-journal-actions .pf-btn-ghost,.pf-journal-actions .pf-btn-primary,.pf-journal-actions .pf-btn-quiet{min-height:32px;padding:6px 10px;font-size:11px;}
+.pf-btn-danger{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 11px;border:1px solid color-mix(in srgb,var(--pf-amber) 44%,var(--pf-border));border-radius:10px;background:color-mix(in srgb,var(--pf-amber) 13%,transparent);color:var(--pf-ink);font-size:11px;font-weight:650;line-height:1.3;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease,opacity .16s ease;}
+.pf-btn-danger:hover{background:color-mix(in srgb,var(--pf-amber) 21%,transparent);border-color:color-mix(in srgb,var(--pf-amber) 64%,var(--pf-border));transform:translateY(-1px);}
+.pf-btn-danger:active{transform:translateY(0) scale(.985);}
+.pf-btn-danger:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+.pf-journal-banner{display:flex;align-items:flex-start;gap:11px;flex-wrap:wrap;margin-top:12px;padding:13px 14px;border:1px solid color-mix(in srgb,var(--pf-amber) 36%,var(--pf-border-soft));border-radius:13px;background:linear-gradient(120deg,color-mix(in srgb,var(--pf-amber) 12%,var(--pf-panel)),var(--pf-panel));color:var(--pf-ink);}
+.pf-journal-banner>svg{flex:none;margin-top:2px;color:var(--pf-amber);}
+.pf-journal-banner-copy{flex:1 1 280px;min-width:0;}
+.pf-journal-banner-copy strong{display:block;margin-bottom:3px;font-size:12.5px;font-weight:680;line-height:1.5;}
+.pf-journal-banner-copy p{margin:0 !important;color:var(--pf-muted);font-size:11px;line-height:1.66;}
+.pf-journal-banner-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;align-self:center;margin-left:auto;}
+.pf-journal-notice{margin:12px 0 0;padding:10px 12px;border-radius:11px;}
+.pf-journal-notice[data-tone="info"]{border-color:color-mix(in srgb,var(--pf-violet) 30%,transparent);background:color-mix(in srgb,var(--pf-violet) 8%,transparent);}
+.pf-journal-notice[data-tone="info"] svg{color:var(--pf-violet);}
+.pf-journal-notice[data-tone="ok"]{border-color:color-mix(in srgb,var(--pf-cyan) 30%,transparent);background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);}
+.pf-journal-grid{display:grid;grid-template-columns:minmax(0,1fr) 322px;align-items:start;gap:13px;margin-top:13px;min-width:0;}
+.pf-journal-main{overflow:hidden;min-width:0;border-color:color-mix(in srgb,var(--pf-violet) 19%,var(--pf-border-soft));background:var(--pf-bg);box-shadow:0 24px 54px -38px color-mix(in srgb,var(--pf-violet) 48%,transparent),inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 5%,transparent);}
+.pf-journal-editorbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 16px;border-bottom:1px solid var(--pf-border-soft);background:linear-gradient(120deg,color-mix(in srgb,var(--pf-violet) 13%,var(--pf-panel)),var(--pf-panel) 65%,color-mix(in srgb,var(--pf-cyan) 6%,var(--pf-panel)));}
+.pf-journal-doc-title{display:inline-flex;align-items:center;gap:7px;color:var(--pf-ink);font:650 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;}
+.pf-journal-doc-title svg{color:var(--pf-cyan);}
+.pf-journal-metaline{color:var(--pf-muted);font:500 9.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.01em;}
+.pf-journal-editor{display:block;width:100%;min-height:620px;max-height:760px;resize:vertical;padding:20px 22px 26px;border:0;border-radius:0;outline:none;background:radial-gradient(80% 55% at 100% 0%,color-mix(in srgb,var(--pf-violet) 6%,transparent),transparent 72%),var(--pf-bg);color:color-mix(in srgb,var(--pf-ink) 91%,var(--pf-muted));font:500 12.5px/1.85 ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei UI",monospace;tab-size:2;caret-color:var(--pf-cyan);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--pf-ink) 18%,transparent) transparent;}
+.pf-journal-editor:focus{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pf-violet) 42%,transparent);background-color:var(--pf-bg);}
+.pf-journal-editor::selection{background:color-mix(in srgb,var(--pf-violet) 28%,transparent);}
+.pf-journal-main:focus-within{border-color:color-mix(in srgb,var(--pf-violet) 42%,var(--pf-border-soft));}
+.pf-journal-preview{min-height:620px;max-height:760px;overflow:auto;padding:22px 26px 30px;background:radial-gradient(75% 48% at 100% 0%,color-mix(in srgb,var(--pf-cyan) 5%,transparent),transparent 72%),var(--pf-bg);color:var(--pf-ink);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--pf-ink) 18%,transparent) transparent;}
+.pf-journal-side{position:sticky;top:16px;display:grid;gap:12px;min-width:0;}
+.pf-journal-sidecard{min-width:0;padding:17px 16px 16px;background:var(--pf-panel);}
+.pf-journal-cardhead{display:flex;align-items:flex-start;gap:9px;margin-bottom:13px;}
+.pf-journal-cardicon{display:grid;place-items:center;flex:none;width:33px;height:33px;border-radius:10px;border:1px solid color-mix(in srgb,var(--pf-tone) 20%,transparent);background:color-mix(in srgb,var(--pf-tone) 10%,transparent);color:var(--pf-tone);}
+.pf-journal-cardhead h4{margin:0 0 2px !important;color:var(--pf-ink);font-size:13px;font-weight:680;line-height:1.45;}
+.pf-journal-cardhead p{margin:0 !important;color:var(--pf-muted);font-size:10.5px;line-height:1.62;}
+.pf-journal-guard{margin:0 0 10px !important;padding:7px 9px;border:1px solid color-mix(in srgb,var(--pf-amber) 26%,transparent);border-radius:8px;background:color-mix(in srgb,var(--pf-amber) 7%,transparent);color:var(--pf-amber);font-size:10px;line-height:1.55;}
+.pf-journal-field{display:flex;flex-direction:column;gap:4px;margin-top:9px;min-width:0;}
+.pf-journal-field>span{color:color-mix(in srgb,var(--pf-ink) 84%,var(--pf-muted));font-size:10.5px;font-weight:620;line-height:1.45;}
+.pf-journal-input{display:block;width:100%;min-width:0;padding:8px 9px;border:1px solid var(--pf-border);border-radius:9px;background:var(--pf-bg);color:var(--pf-ink);font:500 11.5px/1.65 ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei UI",monospace;outline:none;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease;}
+.pf-journal-input::placeholder{color:color-mix(in srgb,var(--pf-muted) 67%,transparent);}
+.pf-journal-input:hover:not(:disabled){border-color:color-mix(in srgb,var(--pf-ink) 24%,var(--pf-border));}
+.pf-journal-input:focus{border-color:color-mix(in srgb,var(--pf-violet) 70%,var(--pf-border));box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-violet) 15%,transparent);}
+.pf-journal-input:disabled{opacity:.54;cursor:not-allowed;}
+.pf-journal-input-small{min-height:52px;resize:vertical;}
+.pf-journal-field textarea.pf-journal-input:not(.pf-journal-input-small){min-height:76px;resize:vertical;}
+.pf-journal-select{appearance:auto;cursor:pointer;padding-right:8px;}
+.pf-journal-select option{background:var(--pf-panel2);color:var(--pf-ink);}
+.pf-journal-recordbtn{width:100%;margin-top:12px;}
+.pf-journal-recordbtn:disabled,.pf-journal-actions button:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none;}
+.pf-journal-privacy{display:flex;align-items:flex-start;gap:6px;margin:10px 0 0 !important;color:var(--pf-muted);font-size:9.5px;line-height:1.62;}
+.pf-journal-privacy svg{flex:none;margin-top:2px;color:var(--pf-cyan);}
+.pf-journal-history .pf-journal-restore{justify-content:center;width:100%;margin-top:9px;min-height:32px;font-size:11px;}
+.pf-journal-history .pf-journal-restore[data-armed="true"]{border-color:color-mix(in srgb,var(--pf-amber) 55%,transparent);background:color-mix(in srgb,var(--pf-amber) 12%,transparent);color:var(--pf-ink);}
+.pf-journal-empty{margin:0 !important;color:var(--pf-muted);font-size:11.5px;line-height:1.75;}
+.pf-journal-preview .pf-journal-empty{padding-top:34px;text-align:center;}
+
+/* Rendered Markdown in the preview */
+.pf-md{max-width:72ch;min-width:0;overflow-wrap:anywhere;}
+.pf-md-h{color:var(--pf-ink);font-weight:730;letter-spacing:-.015em;line-height:1.42;text-wrap:balance;}
+.pf-md-h2{margin:0 0 15px !important;padding-bottom:10px;border-bottom:1px solid var(--pf-border-soft);font-size:24px;background:linear-gradient(102deg,var(--pf-cyan),var(--pf-violet) 62%,var(--pf-pink));-webkit-background-clip:text;background-clip:text;color:transparent;}
+.pf-md-h3{margin:24px 0 8px !important;font-size:17px;}
+.pf-md-h4{margin:19px 0 6px !important;font-size:14.5px;color:color-mix(in srgb,var(--pf-ink) 90%,var(--pf-cyan));}
+.pf-md-p{margin:0 0 9px !important;color:color-mix(in srgb,var(--pf-ink) 89%,var(--pf-muted));font-size:12.5px;line-height:1.85;}
+.pf-md-quote{margin:10px 0;padding:10px 13px;border-left:2px solid color-mix(in srgb,var(--pf-cyan) 66%,transparent);border-radius:0 9px 9px 0;background:color-mix(in srgb,var(--pf-cyan) 5%,transparent);color:var(--pf-muted);font-size:11.5px;line-height:1.8;}
+.pf-md-space{height:7px;}
+.pf-md-li{display:flex;align-items:flex-start;gap:8px;margin:0 0 6px;color:color-mix(in srgb,var(--pf-ink) 88%,var(--pf-muted));font-size:12.3px;line-height:1.8;}
+.pf-md-bullet{display:inline-block;flex:none;width:5px;height:5px;margin-top:9px;border-radius:50%;background:var(--pf-cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-cyan) 10%,transparent);}
+.pf-md-num{flex:none;min-width:19px;color:var(--pf-violet);font:700 11px/1.9 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-md-li>span:last-child{min-width:0;}
+.pf-md-task{display:flex;align-items:flex-start;gap:8px;margin:0 0 6px;font-size:12px;line-height:1.78;color:color-mix(in srgb,var(--pf-ink) 87%,var(--pf-muted));}
+.pf-md-task[data-done="true"]{color:var(--pf-muted);}
+.pf-md-box{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;margin-top:4px;border:1.5px solid color-mix(in srgb,var(--pf-cyan) 48%,var(--pf-border));border-radius:5px;color:var(--pf-cyan);font-size:10px;line-height:1;}
+.pf-md-inline-code{padding:2px 5px;border:1px solid var(--pf-border-soft);border-radius:5px;background:color-mix(in srgb,var(--pf-ink) 5%,transparent);color:color-mix(in srgb,var(--pf-ink) 88%,var(--pf-cyan));font:500 11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-md-pre{margin:10px 0 12px;padding:13px 14px;overflow:auto;border:1px solid var(--pf-border-soft);border-radius:10px;background:var(--pf-panel);color:color-mix(in srgb,var(--pf-ink) 88%,var(--pf-muted));font:500 11px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;}
+.pf-md a{color:var(--pf-cyan);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;}
+.pf-md a:hover{color:var(--pf-violet);}
+.pf-md strong{color:var(--pf-ink);font-weight:700;}
+.pf-md-hr{margin:16px 0;border:0;border-top:1px solid var(--pf-border-soft);}
+@keyframes pf-journal-turn{to{transform:rotate(360deg);}}
+@keyframes pf-journal-pulse{0%,100%{opacity:1;}50%{opacity:.45;}}
+@media (max-width: 940px){
+  .pf-journal-grid{grid-template-columns:minmax(0,1fr);}
+  .pf-journal-side{position:static;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+  .pf-journal-editor,.pf-journal-preview{min-height:480px;}
+}
+@media (max-width: 680px){
+  .pf-journal-head{align-items:flex-start;flex-wrap:wrap;gap:10px;}
+  .pf-journal-head .pf-h3{font-size:20px;}
+  .pf-journal-side{grid-template-columns:minmax(0,1fr);}
+  .pf-journal-stats{gap:5px 13px;}
+  .pf-journal-save{margin-left:0;flex-basis:100%;}
+  .pf-journal-toolbar{align-items:stretch;}
+  .pf-journal-actions{justify-content:flex-start;}
+  .pf-journal-actions .pf-btn-primary{margin-left:auto;}
+  .pf-journal-editor,.pf-journal-preview{padding:16px 15px 22px;min-height:420px;}
+  .pf-journal-metaline{font-size:9px;}
+  .pf-journal-banner-actions{margin-left:0;width:100%;}
+  .pf-journal-banner-actions button{flex:1 1 140px;}
+  .pf-journal-path{flex-basis:100%;order:3;}
+  .pf-journal-iconbtn{margin-left:auto;}
+  .pf-md-h2{font-size:20px;}
+  .pf-md-h3{font-size:15.5px;}
+}
+@media (prefers-reduced-motion: reduce){
+  .pf-journal *,.pf-journal *::before,.pf-journal *::after{animation:none !important;transition:none !important;}
 }
 `;
 
