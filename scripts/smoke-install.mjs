@@ -4,11 +4,11 @@
  * its public entries from the installed location. This proves the tarball is
  * self-contained (not just that the source directory works).
  */
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { defaultRun } from '../publisher.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifestPath = join(ROOT, 'dist', 'release-manifest.json');
@@ -19,10 +19,11 @@ if (!existsSync(tarball)) throw new Error(`tarball missing: ${tarball}`);
 const temp = mkdtempSync(join(tmpdir(), 'dsh-plugin-forge-smoke-'));
 try {
   writeFileSync(join(temp, 'package.json'), JSON.stringify({ name: 'forge-install-smoke', private: true, version: '1.0.0', type: 'module' }), 'utf8');
-  const install = spawnSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', tarball], {
-    cwd: temp, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 16 * 1024 * 1024,
-  });
-  if (install.status !== 0) throw new Error(`npm install failed:\n${install.stderr || install.stdout}`);
+  try {
+    await defaultRun('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', tarball], { cwd: temp });
+  } catch (error) {
+    throw new Error(`npm install failed:\n${error.stderr || error.stdout || error.message}`);
+  }
   const installed = join(temp, 'node_modules', manifest.name);
   for (const rel of ['index.js', 'publisher.js', 'client.js', 'lessons.seed.md', 'cordis.patch.yml', 'icon.svg', 'persona-prefix.md', 'locale/zh.json', 'locale/en.json', 'docs/DETAIL.zh.md', 'docs/DETAIL.md', 'README.md', 'README.en.md', 'LICENSE', 'CHANGELOG.md']) {
     if (!existsSync(join(installed, rel))) throw new Error(`installed package is missing ${rel}`);
