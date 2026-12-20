@@ -110,7 +110,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/lojokerol/dsh-plugin-forge-studio",
-            "commit": "0fa66fab6b5700f079499b945a0f0eae62d2bdf5"
+            "commit": "53dba4f4931f572d7e65bda28aa5e4ab847a7d73"
           },
           "engines": {
             "dsh": "^0.3.0-rc.4"
