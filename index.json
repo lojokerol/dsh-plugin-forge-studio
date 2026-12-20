@@ -5,8 +5,8 @@
     "zh": "DSH 插件工坊索引"
   },
   "description": {
-    "en": "A focused DSH plugin-development preset with a local-first web studio for briefs, searchable blueprints, delivery checklists and an AI-searchable Markdown field-notes handbook.",
-    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、可搜索蓝图、交付清单、实机验收，以及可编辑并可被 AI 检索的 Markdown 经验手册。"
+    "en": "A focused DSH plugin-development preset and local studio for briefs, blueprints, delivery checklists, field notes, and an audited publish pipeline from Dry Run to GitHub Release and DSH market indexing.",
+    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、蓝图、交付清单、经验手册，以及从 Dry Run、二次确认到 GitHub Release 与 DSH 市集索引的自动发布流水线。"
   },
   "metadata": {
     "categories": {
@@ -61,8 +61,8 @@
         "zh": "DSH 插件工坊"
       },
       "description": {
-        "en": "Learn, draft, build, verify and remember DSH plugins with an expert preset, a local web studio, four reusable blueprints, a twelve-point delivery checklist and an editable field-notes handbook with AI retrieval.",
-        "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设：内置任务单、四条可检索蓝图、十二项交付清单、可编辑并能被 AI 检索的经验手册，以及双语与主题自适应界面。"
+        "en": "Learn, draft, build, verify, publish and remember DSH plugins. An expert preset and local studio with four blueprints, a twelve-point checklist, an editable field-notes handbook, plus a publish panel and agent tool that run Dry Run → version/pack → GitHub push and Release → DSH market index with exact confirmation.",
+        "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设与本地工作台：任务单、四条蓝图、十二项交付清单、可编辑的经验手册，以及面向任意插件项目的自动发布面板与 Agent 工具——Dry Run、版本与打包、建仓与推送、GitHub Release、DSH 市集索引，逐字二次确认。"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icGYtdG9wIiB4MT0iNyIgeTE9IjkiIHgyPSIyOCIgeTI9IjE2IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1RUU3RkYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjM0I4MkY2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwZi1sZWZ0IiB4MT0iNyIgeTE9IjEzIiB4Mj0iMTgiIHkyPSIzMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjNjM2NkYxIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzhCNUNGNiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0icGYtcmlnaHQiIHgxPSIzMCIgeTE9IjEzIiB4Mj0iMTkiIHkyPSIzMSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjRUM0ODk5Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iIzhCNUNGNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0RjQ2RTUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InBmLXNwYXJrIiB4MT0iMjciIHkxPSIzIiB4Mj0iMzMiIHkyPSIxMCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjRkZFMDgyIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0ZGOEEzRCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHBhdGggZD0iTTE4IDQuMiAyOS42IDEwLjkgMTggMTcuNiA2LjQgMTAuOSAxOCA0LjJaIiBmaWxsPSJ1cmwoI3BmLXRvcCkiLz4KICA8cGF0aCBkPSJNNi40IDExLjggMTcuMiAxNy43IDE3LjIgMzEuNCA2LjQgMjQuN1YxMS44WiIgZmlsbD0idXJsKCNwZi1sZWZ0KSIvPgogIDxwYXRoIGQ9Ik0yOS42IDExLjggMTguOCAxNy43IDE4LjggMzEuNCAyOS42IDI0LjdWMTEuOFoiIGZpbGw9InVybCgjcGYtcmlnaHQpIi8+CiAgPHBhdGggZD0iTTE4IDE3LjZWMzAuMyIgc3Ryb2tlPSIjMkIxRTc4IiBzdHJva2Utb3BhY2l0eT0iLjM4IiBzdHJva2Utd2lkdGg9IjEuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNy4xIDcuMyAxOCA5LjY1IDIwLjM1IDEwLjU1IDE4IDExLjQ1IDE3LjEgMTMuOCAxNi4yIDExLjQ1IDEzLjg1IDEwLjU1IDE2LjIgOS42NSAxNy4xIDcuM1oiIGZpbGw9IiNGMEZERkYiIGZpbGwtb3BhY2l0eT0iLjk0Ii8+CiAgPHBhdGggZD0iTTI4LjcgMi44IDI5Ljk1IDYuNDUgMzMuNiA3LjcgMjkuOTUgOC45NSAyOC43IDEyLjYgMjcuNDUgOC45NSAyMy44IDcuNyAyNy40NSA2LjQ1IDI4LjcgMi44WiIgZmlsbD0idXJsKCNwZi1zcGFyaykiIHN0cm9rZT0iIzdDMkQxMiIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLXdpZHRoPSIuNTUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIzMi4xIiBjeT0iMTMuNCIgcj0iMSIgZmlsbD0iI0ZGQzY2RCIvPgo8L3N2Zz4K",
       "author": "lojokerol",
@@ -83,6 +83,8 @@
           "acceptance",
           "blueprints",
           "field-notes",
+          "release-automation",
+          "github-release",
           "knowledge-base",
           "经验手册",
           "插件开发",
@@ -98,17 +100,17 @@
           "bilingual"
         ],
         "sortKeys": {
-          "updated": 1797779941
+          "updated": 1797785501
         }
       },
       "versions": [
         {
-          "version": "3.0.0",
-          "publishTimestamp": 1797779941,
+          "version": "3.1.0",
+          "publishTimestamp": 1797785501,
           "source": {
             "type": "git",
             "url": "https://github.com/lojokerol/dsh-plugin-forge-studio",
-            "commit": "22ed7e04ce1a06dad991c8739d5e17db678239a2"
+            "commit": "0fa66fab6b5700f079499b945a0f0eae62d2bdf5"
           },
           "engines": {
             "dsh": "^0.3.0-rc.4"
