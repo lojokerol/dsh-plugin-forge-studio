@@ -1,0 +1,89 @@
+{
+  "publishTimestamp": 1797777500,
+  "title": {
+    "en": "DSH Plugin Forge Studio Index",
+    "zh": "DSH 插件工坊索引"
+  },
+  "description": {
+    "en": "A focused DSH plugin-development preset with a local-first web studio for briefs, searchable blueprints and delivery checklists.",
+    "zh": "面向 DSH 插件开发的专家预设与本地优先工作台：任务单、可搜索蓝图、交付清单与实机验收。"
+  },
+  "metadata": {
+    "categories": {
+      "developer-tools": {
+        "title": {
+          "en": "Developer tools",
+          "zh": "开发工具"
+        }
+      }
+    },
+    "labels": {
+      "plugin-development": {
+        "title": {
+          "en": "Plugin development",
+          "zh": "插件开发"
+        }
+      },
+      "cua": {
+        "title": {
+          "en": "CUA verified",
+          "zh": "CUA 实机验收"
+        }
+      },
+      "local-first": {
+        "title": {
+          "en": "Local-first",
+          "zh": "本地优先"
+        }
+      },
+      "bilingual": {
+        "title": {
+          "en": "Bilingual",
+          "zh": "中英双语"
+        }
+      }
+    },
+    "sortKeys": {
+      "updated": {
+        "title": {
+          "en": "Last updated",
+          "zh": "最近更新"
+        },
+        "order": "desc"
+      }
+    }
+  },
+  "pluginTitle": {
+    "en": "DSH Plugin Forge Studio",
+    "zh": "DSH 插件工坊"
+  },
+  "pluginDescription": {
+    "en": "Learn, draft, build and verify DSH plugins with an expert preset, a local web studio, four reusable blueprints and a twelve-point delivery checklist.",
+    "zh": "懂 DSH 插件开发与 CUA 实机验收的专家预设：内置任务单、四条可检索蓝图、十二项交付清单、双语与主题自适应界面。"
+  },
+  "pluginMetadata": {
+    "category": "developer-tools",
+    "keywords": [
+      "dsh",
+      "dsh-plugin",
+      "plugin-development",
+      "plugin-forge",
+      "agent-preset",
+      "computer-use",
+      "cua",
+      "acceptance",
+      "blueprints",
+      "插件开发",
+      "插件工坊",
+      "实机验收",
+      "任务单",
+      "预设"
+    ],
+    "labels": [
+      "plugin-development",
+      "cua",
+      "local-first",
+      "bilingual"
+    ]
+  }
+}

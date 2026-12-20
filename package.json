@@ -1,0 +1,84 @@
+{
+  "name": "dsh-plugin-forge-studio",
+  "version": "2.1.0",
+  "description": "DSH 插件工坊：懂 DSH 插件开发与 CUA 实机验收的专家预设，内置任务单构建器、四条可搜索收藏的实战蓝图、12 项分组验收与可导出报告；中英双语、主题自适应、本地优先。",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness",
+    "plugin-development",
+    "agent-preset",
+    "computer-use",
+    "cua",
+    "desktop",
+    "local-first",
+    "插件开发",
+    "实机验收",
+    "任务单"
+  ],
+  "homepage": "https://github.com/lojokerol/dsh-plugin-forge-studio#readme",
+  "bugs": {
+    "url": "https://github.com/lojokerol/dsh-plugin-forge-studio/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lojokerol/dsh-plugin-forge-studio.git"
+  },
+  "license": "MIT",
+  "author": "lojokerol",
+  "type": "module",
+  "icon": "./icon.svg",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "persona-prefix.md",
+    "scripts",
+    "market.config.json"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4",
+    "node": ">=22.11.0"
+  },
+  "scripts": {
+    "test": "node scripts/verify.mjs",
+    "build": "node scripts/verify.mjs --release",
+    "market:index": "node scripts/build-index.mjs",
+    "market:check": "node scripts/build-index.mjs --check",
+    "check": "npm run test && npm run market:check",
+    "pack:dist": "node scripts/pack.mjs",
+    "smoke": "node scripts/smoke-install.mjs",
+    "prepack": "npm run build",
+    "release:check": "npm run check && npm run pack:dist && npm run smoke"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

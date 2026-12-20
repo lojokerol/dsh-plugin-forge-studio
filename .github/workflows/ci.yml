@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Self-check (release mode)
+        run: node scripts/verify.mjs --release
+      - name: Market index is current and commit-pinned
+        run: node scripts/build-index.mjs --check
+      - name: Pack tarball and inspect contents
+        run: node scripts/pack.mjs
+      - name: Install tarball in a clean project
+        run: node scripts/smoke-install.mjs
+      - name: Upload release artifacts
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-plugin-forge-studio
+          path: |
+            dist/*.tgz
+            dist/release-manifest.json
+            index.json

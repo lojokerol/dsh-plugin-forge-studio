@@ -1,0 +1,184 @@
+# DSH Plugin Forge Studio
+
+> Turn “I have a DSH plugin idea” into a delivery that is **clear, buildable and provable**.
+
+[中文 README](README.md) · [Full feature guide](docs/DETAIL.md) · [Changelog](CHANGELOG.md)
+
+**DSH Plugin Forge Studio** is an installable DSH plugin, a specialist agent preset and a local-first web studio embedded in the plugin configuration page. Version **2.1.0** is verified against `DSH 0.3.0-rc.4`; treat other DSH versions as untested until verified.
+
+![DSH Plugin Forge Studio — Composer](docs/assets/forge-workshop.png)
+
+## Why it exists
+
+DSH plugin work crosses agent presets, host plugins, the browser half, slots, locale, profile assembly and real CUA acceptance. The slow part is rarely typing code: it is starting with a vague goal, missing the real boundary, or claiming “it works” without evidence from the running GUI.
+
+The studio turns that path into one loop:
+
+```text
+frame the goal → generate a brief → start from a blueprint → prove it live → deliver by a 12-point checklist and export the report
+```
+
+## Highlights
+
+| Capability | What you get |
+| --- | --- |
+| **Expert preset** | The “DSH 插件开发专家 · CUA” session preset: plugin architecture, official-doc verification, front-end finish and CUA acceptance |
+| **Composer** | Goal, four plugin shapes, CUA toggle, boundary chips, live Markdown brief preview, copy/download |
+| **Blueprints** | Four routes with bilingual full-text search, shape filters, saved-only view and one-click load into the composer |
+| **Checklist** | Four groups × three checks with per-group progress, select/clear, two-step clear-all confirmation and Markdown report export |
+| **Interface** | Bilingual Chinese/English, adaptive light/dark theme, narrow layout, visible keyboard focus and reduced-motion support |
+| **Local-first** | No runtime network calls, third-party UI dependencies, remote fonts/images or analytics; drafts and reports stay on your machine |
+
+Read the [full feature guide](docs/DETAIL.md) for details and more screenshots.
+
+## Install
+
+### Option A — Discover via the DSH market index
+
+The repository root contains an [`index.json`](index.json) that follows **DSH plugin market index format 1** and pins an exact, installable Git commit.
+
+1. Open **Plugins** in DSH.
+2. Enable **Custom plugin index** in the experimental plugins area.
+3. Choose **Add index source** and paste:
+
+   ```text
+   https://raw.githubusercontent.com/lojokerol/dsh-plugin-forge-studio/main/index.json
+   ```
+
+4. Search for **Plugin Forge**, `dsh-plugin-forge-studio`, or keywords such as “plugin development” / “CUA acceptance”.
+5. Install and enable **DSH Plugin Forge Studio** (`dsh-plugin-forge-studio`).
+
+You may also paste the repository URL `https://github.com/lojokerol/dsh-plugin-forge-studio` on DSH versions that read Git-hosted custom indexes.
+
+If it does not appear yet, confirm the custom index is enabled and open the raw URL directly to check that it returns JSON. GitHub raw may briefly cache a previous response.
+
+### Option B — From source (development)
+
+```powershell
+git clone https://github.com/lojokerol/dsh-plugin-forge-studio.git
+cd dsh-plugin-forge-studio
+npm test
+```
+
+Link the source directory into your DSH profile's bundle dependencies and reload it from **Plugins**. After installation you should see the specialist session preset, the **DSH Plugin Forge Studio** plugin entry, and its three-view studio under plugin configuration.
+
+## Use it
+
+### Ask the preset
+
+Pick the plugin-development expert preset in a new session and describe the outcome, the constraints and how to prove success. For example:
+
+```text
+Build a DSH plugin that adds a learning-progress panel to plugin configuration.
+First verify the current DSH extension points and official manifest constraints,
+then propose the implementation. After I approve, implement it and verify it
+in the real GUI with CUA screenshots.
+```
+
+```text
+My plugin's configuration page is blank after a DSH upgrade. Read the plugin
+logs and browser-half entry point, determine whether loading, the slot key or a
+client exception caused it, then fix it and run regression checks.
+```
+
+### Use the studio
+
+1. Open the plugin configuration for **DSH Plugin Forge Studio**.
+2. In **Composer**, describe the goal, choose a shape, decide whether CUA is needed, and select boundaries; then generate/copy/download the brief.
+3. In **Blueprints**, search or filter routes and load one into the composer.
+4. In **Checklist**, tick the twelve checks as you produce evidence and copy/download the delivery report.
+
+### Data and privacy
+
+- Drafts, favourites and checkmarks live in browser `localStorage` under `dsh.pluginForge.draft.v1`.
+- Clearing site data, changing origin/port, closing a private window, or clearing data after uninstall may lose drafts. Export important briefs and reports.
+- A report is a manually ticked delivery record — not an automated audit, security certification or signature.
+- The plugin does not modify the DSH installation, host source or other plugins.
+
+## Screenshots
+
+| Blueprints | Checklist and report |
+| --- | --- |
+| ![Blueprints](docs/assets/forge-blueprints.png) | ![Checklist](docs/assets/forge-checklist.png) |
+
+## Architecture at a glance
+
+```text
+dsh-plugin-forge-studio/
+├─ package.json          # public npm metadata + dsh.bundle / dsh.client declarations
+├─ cordis.patch.yml      # preset, persona and studio rows; layer overrides by id
+├─ index.js              # host half: side-effect-free name/apply placeholder
+├─ client.js             # browser half: data, three views, CSS, slot/locale registration
+├─ icon.svg              # plugin icon within the 32 KiB market limit
+├─ locale/               # title/description/detail pointers used by the plugin detail page
+├─ persona-prefix.md     # specialist preset persona and working method
+├─ docs/                 # bilingual guides and screenshots
+├─ market.config.json    # market categories, labels, keywords and timestamp
+├─ index.json            # generated DSH market format 1 index
+├─ scripts/              # self-check, index builder, packer, clean-install smoke test
+└─ .github/workflows/    # CI
+```
+
+The prebuilt browser half registers through `window.__ModuleLoader__.load({ id, factory })` and returns `{ name, inject, apply }`. Its `apply(ctx)` registers the bilingual dictionaries with `ctx.locale.register(...)` and injects `ForgePanel` into the package-name slot via `ctx.slots.inject('plugins.bundle.config', ...)`.
+
+`index.js` exports only a name and an empty `apply()`. Preset and plugin rows are assembled from `cordis.patch.yml`; the browser half is declared by `dsh.client` and served by DSH's client entry. The two halves are intentionally different entry points.
+
+All CSS is scoped under `.pf-shell` / `.pf-*` and maps DSH semantic tokens such as `--dsw-alias-bg-layer-1`, `--dsw-alias-label-primary` and `--dsw-alias-link` to internal `--pf-*` variables.
+
+## Development
+
+Requires Node.js ≥ 22.11 (tested on v24), npm and Git. Self-checks need no installed third-party dependencies.
+
+```powershell
+npm test                  # metadata, syntax, locale parity, client and safety checks
+npm run build             # release-mode self-check (requires showcase assets)
+npm run market:index      # build index.json from HEAD + market.config.json
+npm run market:check      # verify index matches pinned source
+npm run pack:dist         # npm pack + content audit + dist/release-manifest.json
+npm run smoke             # install tarball into a clean temp project and import it
+npm run release:check     # full release chain (commit source first)
+```
+
+After editing `client.js`, run `node --check client.js`, reload the plugin from DSH, reopen its configuration and walk the checklist in the real GUI. Metadata changes may require reloading before the plugin detail page refreshes. When bumping the version, update `package.json`, `FORGE_VERSION`, locale/detail text, docs and `CHANGELOG.md`.
+
+## Acceptance checklist
+
+- [ ] Plugin entry appears and its configuration shows the v2.1 hero without a blank page or console error.
+- [ ] Composer: goal, shape, CUA, boundary chips, brief generation, copy and download work.
+- [ ] Drafts survive tab/language switches and refresh when localStorage is available.
+- [ ] Blueprint search, shape/saved filters, empty-state clear, favourite count and load-into-composer work in both languages.
+- [ ] Checklist per-item, per-group select/clear, progress and two-step clear-all work; confirmation resets after about 4.5 s.
+- [ ] Report copy/download produces accurate time, progress, goal, shape and checkboxes.
+- [ ] Light/dark themes are readable; around 720/560 px there is no horizontal overflow and long text wraps.
+- [ ] Tab/Enter/Space operate primary controls with visible focus; reduced motion disables continuous animation.
+- [ ] Clipboard/download denial shows a hint and never freezes the panel.
+
+## Releasing
+
+1. Bump the version and `FORGE_VERSION`; update locale/docs/changelog and `publishTimestamp`.
+2. Commit the source. Keep the worktree clean except `index.json`.
+3. Run `npm run market:index`; it pins the current HEAD source commit.
+4. Commit `index.json` and push `main`.
+5. Run `npm run release:check`; publish the tarball and `dist/release-manifest.json` in a GitHub Release.
+6. In a clean profile or another machine, verify discovery, install, enable and UI through the raw index URL.
+
+> A Git commit cannot contain its own SHA. The index therefore pins the immediately preceding source commit; `market:check` proves there is no difference from that commit to HEAD except `index.json`. npm tarballs do not include the index — the market index and npm package are separate distribution channels.
+
+## Troubleshooting
+
+| Symptom | Check first |
+| --- | --- |
+| Not discoverable | Custom index enabled; raw URL returns JSON; filters too narrow; pinned commit reachable |
+| Entry visible, config blank | Browser console; `client.js` syntax; `apply(ctx)` slot registration; reload performed |
+| Detail page fails | `meta.detail` vs `docs/` filename casing; `files` allow-list; reload and reopen |
+| Missing translation | Run `npm test`; both locale dictionaries must have the same keys |
+| Draft/favourites lost | localStorage disabled, origin changed, or private session closed |
+| Copy/download silent | Read the panel notice; clipboard needs a user gesture and downloads may be blocked in an embedded container; select text manually as fallback |
+| Clear-all does not clear immediately | Intentional two-step confirmation; press again within about 4.5 s |
+| Packed package missing files | `package.json#files`; `npm run pack:dist` audits every required entry |
+
+## Contributing and license
+
+Focused issues and pull requests are welcome. Include DSH version, plugin version, reproduction, actual vs expected behavior, and CUA/screenshot evidence for UI changes.
+
+[MIT](LICENSE) © 2026 lojokerol

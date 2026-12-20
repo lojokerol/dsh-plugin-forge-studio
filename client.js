@@ -1,0 +1,2011 @@
+/* DSH Plugin Forge — prebuilt Client half of dsh-plugin-forge-studio.
+ *
+ * Runtime contract (DSH 0.3.0-rc.4):
+ *   - `window.__ModuleLoader__.load({ id, factory })` registers a browser module.
+ *   - The factory may require React, but must not import undeclared Client packages.
+ *   - `plugins.bundle.config` is a keyed slot: our key is the bundle package name.
+ *   - All state is local to this browser; the panel never contacts a model or server.
+ *
+ * The file is intentionally dependency-free and prebuilt by hand, so a linked local
+ * package can be reloaded by DSH without a separate bundler or build step.
+ */
+window.__ModuleLoader__.load({
+  id: 'dsh-plugin-forge-studio',
+  factory: (require) => {
+    const React = require('react');
+    const h = React.createElement;
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    const NS = 'pluginDevForge';
+    const PACKAGE_NAME = 'dsh-plugin-forge-studio';
+    const STORAGE_KEY = 'dsh.pluginForge.draft.v1';
+    const MODULE_NAME = 'plugin-dev-forge';
+    const FORGE_VERSION = '2.1';
+    const inject = ['slots', 'locale'];
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 1. Localisation
+    // ────────────────────────────────────────────────────────────────────────
+
+    const ZH = {
+      lang: 'zh',
+      heroKicker: 'DSH PLUGIN FORGE',
+      heroHeadA: '把想法，锻造成',
+      heroHeadAccent: '能装上、看得见',
+      heroHeadB: '的插件。',
+      heroLead: '从第一行源码，到真实窗口里的最后一次点击。用清晰任务单锁定目标，用实战蓝图选对路线，用交付清单守住质量。',
+      pillLocal: '草稿仅存本机',
+      pillBilingual: '中英双语',
+      pillTheme: '跟随 DSH 主题',
+      tabCompose: '任务工坊',
+      tabBlueprints: '实战蓝图',
+      tabAudit: '交付清单',
+      tabsAria: '插件工坊分区',
+      editorEyebrow: 'STEP 01 · 定义问题',
+      editorTitle: '把模糊想法，问成一笔清楚的任务',
+      editorLead: '只填你此刻知道的。空白不可怕，任务单会提醒接手的 AI：先核对事实，再补齐边界。',
+      goalLabel: '你希望做出什么？',
+      goalHint: '说清用户、场景和期望结果，不必先写代码。',
+      goalPlaceholder: '例如：在插件详情页放一个会随主题换肤的「发布前检查」面板，能勾选、保存进度、一键清空……',
+      examplesLabel: '或从一个小灵感开始',
+      shapeLabel: '它更像哪一种形态？',
+      shapeHint: '选一个最接近的起点，任务单会自动补上对应交付要求。',
+      constraintsLabel: '边界与约束',
+      constraintsOptional: '可选',
+      constraintsPlaceholder: '例如：只读本地文件、不请求网络、不修改宿主目录、兼容现有中英文……',
+      cuaTitle: '加入 CUA 实机验收',
+      cuaDesc: '让接手的 AI 在真实界面走完关键路径，用截图和行为证据回答「它真的生效了吗」。',
+      previewKicker: 'TASK BRIEF · 实时草拟',
+      previewTitle: '任务单预览',
+      savedLabel: '本地自动保存',
+      notSavedLabel: '本次会话有效 · 未持久化',
+      copyLabel: '复制任务单',
+      copiedLabel: '已复制',
+      downloadLabel: '导出 .md',
+      resetLabel: '重置',
+      copyHint: '复制后可直接交给任意 AI 对话。',
+      noticeCopied: '任务单已复制，去开启你的下一轮对话吧。',
+      noticeCopyFailed: '浏览器拒绝了剪贴板访问，请手动选中预览文本后复制。',
+      noticeDownloaded: 'Markdown 已开始下载。',
+      noticeDownloadFailed: '无法生成下载文件，请先复制任务单文本。',
+      noticeReset: '任务单已重置为初始状态。',
+      noticeBlueprint: '已载入蓝图，补上你的具体场景即可开单。',
+      noticeExample: '灵感已填入，改成你的真实场景再开工。',
+      footerRight: '草稿只保存在此浏览器 · 不上传任何内容',
+      readyLabel: '就绪度',
+      ready0: '还只是灵感',
+      ready1: '轮廓初现',
+      ready2: '可以开工',
+      ready3: '清晰可执行',
+      previewAria: '任务单预览',
+      blueprintEyebrow: 'FIELD NOTES · 实战蓝图',
+      blueprintTitle: '四条路线，从最小可行到完整交付',
+      blueprintLead: '别从「我要写个插件」开始。先选一条离目标最近的路，再沿着关键路径推进。',
+      blueprintSteps: '关键路径',
+      blueprintQuestion: '动手前，先问这一句：',
+      blueprintFiles: '核心文件',
+      blueprintUse: '用此蓝图开单',
+      blueprintComplexity: '复杂度',
+      auditEyebrow: 'SHIP WITH CONFIDENCE · 交付清单',
+      auditTitle: '做完，不等于交付。',
+      auditLead: '边做边勾选。清单不会替你写代码，但会提醒你：装配、行为、体验和清理，哪一处还没有证据。',
+      auditReset: '清空勾选',
+      auditUnitDone: '项已完成',
+      auditSaved: '勾选自动保存',
+      auditStatusTitle0: '从边界开始',
+      auditStatusTitle1: '先把问题说清',
+      auditStatusTitle2: '正在成形',
+      auditStatusTitle3: '只差临门一脚',
+      auditStatusTitle4: '可以交付',
+      auditStatus0: '还没开始？从第一节开始，边做边勾。',
+      auditStatus1: '别急着写代码——先把目标和范围说清楚。',
+      auditStatus2: '节奏不错，继续把体验和验证补齐。',
+      auditStatus3: '别跳过真实环境里的最后验证。',
+      auditStatus4: '可以交付，但记得如实说明剩余限制。',
+      auditGroupDone: '已完成',
+      routeLabel: '从想法到交付的工作流',
+      routeIdea: '说清目标',
+      routeBrief: '生成任务单',
+      routeProof: '实机取证',
+      routeShip: '清单交付',
+      blueprintSearchLabel: '搜索蓝图',
+      blueprintSearchPlaceholder: '搜索标题、文件或关键词…',
+      blueprintFilterLabel: '按插件形态筛选',
+      blueprintAll: '全部',
+      blueprintFavOnly: '仅收藏',
+      blueprintFavAdd: '收藏此蓝图',
+      blueprintFavRemove: '取消收藏',
+      blueprintResults: '条路线',
+      blueprintClear: '清除筛选',
+      blueprintEmptyTitle: '没有匹配的蓝图',
+      blueprintEmptyDesc: '试试更短的关键词，或切回全部路线。',
+      constraintShelfLabel: '常用边界 · 点选即加入',
+      auditReport: '导出验收报告',
+      auditCopy: '复制报告',
+      auditResetConfirm: '确认清空',
+      auditResetDone: '全部勾选已清空。',
+      auditResetArmedNotice: '再点一次「确认清空」才会移除全部勾选。',
+      auditGroupAll: '全选本组',
+      auditGroupClear: '清除本组',
+      auditReportGenerated: '生成时间',
+      auditReportSummary: '完成进度',
+      auditReportShape: '插件形态',
+      auditReportProject: '目标任务',
+      noticeReportCopied: '验收报告已复制，可直接粘贴到交付说明中。',
+      noticeReportExported: '验收报告 Markdown 已开始下载。',
+      noticeReportFailed: '无法生成报告，请检查浏览器下载或剪贴板权限后重试。',
+    };
+
+    const EN = {
+      lang: 'en',
+      heroKicker: 'DSH PLUGIN FORGE',
+      heroHeadA: 'Forge ideas into',
+      heroHeadAccent: 'real, testable',
+      heroHeadB: 'plugins.',
+      heroLead: 'From the first line of source to the last click in a real window. Lock the goal with a clear brief, pick the right route with a field-tested blueprint, and guard quality with a delivery checklist.',
+      pillLocal: 'Local-only drafts',
+      pillBilingual: 'Chinese + English',
+      pillTheme: 'Follows DSH theme',
+      tabCompose: 'Brief studio',
+      tabBlueprints: 'Blueprint library',
+      tabAudit: 'Delivery checks',
+      tabsAria: 'Plugin Forge sections',
+      editorEyebrow: 'STEP 01 · FRAME THE PROBLEM',
+      editorTitle: 'Turn a fuzzy idea into a crisp brief',
+      editorLead: 'Fill in only what you know today. Gaps are fine — the brief tells the receiving AI to verify facts first and make boundaries explicit.',
+      goalLabel: 'What do you want to make?',
+      goalHint: 'Name the user, the situation and the outcome. No code required yet.',
+      goalPlaceholder: 'e.g. Add a theme-aware pre-flight checklist panel to the plugin detail page, with progress saved locally and a reset button…',
+      examplesLabel: 'Or spark it from a small idea',
+      shapeLabel: 'What shape fits best?',
+      shapeHint: 'Pick the closest starting point; the brief adds the matching deliverables.',
+      constraintsLabel: 'Boundaries & constraints',
+      constraintsOptional: 'optional',
+      constraintsPlaceholder: 'e.g. Read-only local files, no network calls, never touch the DSH install directory, keep both languages working…',
+      cuaTitle: 'Include real-desktop CUA acceptance',
+      cuaDesc: 'Have the AI walk the critical path in the actual interface, then answer “does it really work?” with screenshots and observed behaviour.',
+      previewKicker: 'TASK BRIEF · LIVE DRAFT',
+      previewTitle: 'Brief preview',
+      savedLabel: 'Autosaved locally',
+      notSavedLabel: 'Session only · not persisted',
+      copyLabel: 'Copy brief',
+      copiedLabel: 'Copied',
+      downloadLabel: 'Export .md',
+      resetLabel: 'Reset',
+      copyHint: 'Paste it straight into any AI conversation.',
+      noticeCopied: 'Brief copied. Your next conversation is ready when you are.',
+      noticeCopyFailed: 'Clipboard access was refused. Select the preview text and copy it manually.',
+      noticeDownloaded: 'Markdown download started.',
+      noticeDownloadFailed: 'Could not create the download. Copy the brief text instead.',
+      noticeReset: 'The brief is back to its starting state.',
+      noticeBlueprint: 'Blueprint loaded. Add your specific scenario and the brief is ready.',
+      noticeExample: 'Idea added. Make it your own before you start.',
+      footerRight: 'Drafts live in this browser only · nothing is uploaded',
+      readyLabel: 'Readiness',
+      ready0: 'Just an idea',
+      ready1: 'Taking shape',
+      ready2: 'Ready to start',
+      ready3: 'Clear and actionable',
+      previewAria: 'Task brief preview',
+      blueprintEyebrow: 'FIELD NOTES · BLUEPRINT LIBRARY',
+      blueprintTitle: 'Four routes, from smallest viable to full delivery',
+      blueprintLead: 'Don’t start from “I need to write a plugin.” Start from the route closest to the outcome, then work the critical path.',
+      blueprintSteps: 'Critical path',
+      blueprintQuestion: 'Ask this before you build:',
+      blueprintFiles: 'Core files',
+      blueprintUse: 'Start a brief from this blueprint',
+      blueprintComplexity: 'Complexity',
+      auditEyebrow: 'SHIP WITH CONFIDENCE · DELIVERY CHECKLIST',
+      auditTitle: 'Built is not the same as delivered.',
+      auditLead: 'Tick as you go. The checklist won’t write code for you, but it keeps asking: where is the evidence for assembly, behaviour, experience and cleanup?',
+      auditReset: 'Clear checks',
+      auditUnitDone: 'checks complete',
+      auditSaved: 'Checks autosaved',
+      auditStatusTitle0: 'Start with boundaries',
+      auditStatusTitle1: 'Make the problem clear',
+      auditStatusTitle2: 'Taking shape',
+      auditStatusTitle3: 'One push from the finish',
+      auditStatusTitle4: 'Ready to deliver',
+      auditStatus0: 'Not started? Begin with the first section and tick as you go.',
+      auditStatus1: 'Hold the code for a moment — clarify the goal and scope first.',
+      auditStatus2: 'Good rhythm. Keep filling the experience and verification gaps.',
+      auditStatus3: 'Don’t skip the last verification in the real environment.',
+      auditStatus4: 'Ready to ship — just state any remaining limits honestly.',
+      auditGroupDone: 'done',
+      routeLabel: 'From idea to delivery',
+      routeIdea: 'Frame the goal',
+      routeBrief: 'Shape the brief',
+      routeProof: 'Prove it live',
+      routeShip: 'Check & ship',
+      blueprintSearchLabel: 'Search blueprints',
+      blueprintSearchPlaceholder: 'Search title, files or keywords…',
+      blueprintFilterLabel: 'Filter by plugin shape',
+      blueprintAll: 'All',
+      blueprintFavOnly: 'Saved only',
+      blueprintFavAdd: 'Save this blueprint',
+      blueprintFavRemove: 'Remove from saved',
+      blueprintResults: 'routes',
+      blueprintClear: 'Clear filters',
+      blueprintEmptyTitle: 'No matching blueprints',
+      blueprintEmptyDesc: 'Try a shorter keyword or return to all routes.',
+      constraintShelfLabel: 'Common boundaries · click to add',
+      auditReport: 'Export report',
+      auditCopy: 'Copy report',
+      auditResetConfirm: 'Confirm clear',
+      auditResetDone: 'All checks cleared.',
+      auditResetArmedNotice: 'Click “Confirm clear” once more to remove every check.',
+      auditGroupAll: 'Check group',
+      auditGroupClear: 'Clear group',
+      auditReportGenerated: 'Generated',
+      auditReportSummary: 'Progress',
+      auditReportShape: 'Plugin shape',
+      auditReportProject: 'Target task',
+      noticeReportCopied: 'Delivery report copied — paste it into your hand-off notes.',
+      noticeReportExported: 'Delivery report Markdown download started.',
+      noticeReportFailed: 'Could not create the report. Check browser download or clipboard permissions and try again.',
+    };
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 2. Content: shapes, sparks, blueprints, delivery checks
+    // ────────────────────────────────────────────────────────────────────────
+
+    const SHAPES = [
+      {
+        id: 'tool', icon: 'wrench', tone: 'cyan',
+        name: { zh: '工具 / 服务', en: 'Tool / Service' },
+        desc: { zh: '给 Agent 一项可核对的能力', en: 'A verifiable new capability for agents' },
+      },
+      {
+        id: 'ui', icon: 'layout', tone: 'violet',
+        name: { zh: '界面扩展', en: 'Interface' },
+        desc: { zh: '在真实 Slot 里创造看得见的体验', en: 'A visible experience in a real slot' },
+      },
+      {
+        id: 'preset', icon: 'spark', tone: 'amber',
+        name: { zh: 'Agent 预设', en: 'Agent preset' },
+        desc: { zh: '编排会判断、会取证的专家', en: 'An expert that reasons and verifies' },
+      },
+      {
+        id: 'bundle', icon: 'layers', tone: 'rose',
+        name: { zh: '组合 Bundle', en: 'Full bundle' },
+        desc: { zh: '把 Host、Client 与预设装进一个包', en: 'Host, client and preset in one package' },
+      },
+    ];
+
+    const CONSTRAINT_CHIPS = [
+      {
+        id: 'readonly', icon: 'shield', tone: 'cyan',
+        label: { zh: '只读优先', en: 'Read-only first' },
+        text: {
+          zh: '优先只读；确实需要写入时，先说明范围并征得同意。',
+          en: 'Prefer read-only behaviour; before any write, explain the scope and get consent.',
+        },
+      },
+      {
+        id: 'host', icon: 'layers', tone: 'violet',
+        label: { zh: '不改宿主', en: 'Never touch host' },
+        text: {
+          zh: '不修改 DSH 安装目录与宿主源码，扩展走受支持的插件接口。',
+          en: 'Never modify the DSH install directory or host source; extend through supported plugin APIs.',
+        },
+      },
+      {
+        id: 'local', icon: 'monitor', tone: 'amber',
+        label: { zh: '数据不离机', en: 'Keep data local' },
+        text: {
+          zh: '敏感数据仅留在本机；不请求外部网络，不上传草稿、日志或截图。',
+          en: 'Keep sensitive data on this machine: no external network calls, no uploading drafts, logs or screenshots.',
+        },
+      },
+      {
+        id: 'undo', icon: 'reset', tone: 'rose',
+        label: { zh: '可回滚', en: 'Reversible' },
+        text: {
+          zh: '保留原状态与回滚方法；停用或卸载后不留全局副作用。',
+          en: 'Preserve the previous state and a rollback path; leave no global side effects after disable or uninstall.',
+        },
+      },
+    ];
+
+    const EXAMPLES = [
+      {
+        id: 'timer', icon: 'clock', tone: 'violet', shape: 'ui', cua: true,
+        label: { zh: '写作计时器', en: 'Writing timer' },
+        brief: {
+          zh: '在 DSH 会话输入区旁加一个会随主题换肤的迷你写作计时器：支持开始、暂停和重置，不遮挡输入，也不自动发送消息。',
+          en: 'Add a compact, theme-aware writing timer beside the DSH composer: start, pause and reset without covering the input or sending any message automatically.',
+        },
+        constraints: {
+          zh: '纯前端；不请求网络；不保存敏感内容；键盘可操作。',
+          en: 'Client-only; no network requests; no sensitive data stored; keyboard accessible.',
+        },
+      },
+      {
+        id: 'audit', icon: 'scan', tone: 'cyan', shape: 'tool', cua: false,
+        label: { zh: '只读审计工具', en: 'Read-only audit tool' },
+        brief: {
+          zh: '为 DSH 新增只读工具 plugin_audit：检查本地插件目录的 manifest、patch、入口导出、locales 和 icon 是否齐全，返回按严重级别分组的证据。',
+          en: 'Add a read-only plugin_audit tool that checks a local plugin folder for its manifest, patch, entry exports, locales and icon, returning evidence grouped by severity.',
+        },
+        constraints: {
+          zh: '只读；不改 profile；不自动安装或重载；不访问目标目录之外的文件。',
+          en: 'Read-only; never change the profile, install or reload; never read outside the target folder.',
+        },
+      },
+      {
+        id: 'reviewer', icon: 'shield', tone: 'amber', shape: 'preset', cua: true,
+        label: { zh: '架构审稿人', en: 'Architecture reviewer' },
+        brief: {
+          zh: '从当前标准预设派生一个「插件架构审稿人」：先画清 Host、Client、服务与事件边界，再针对失败路径、生命周期清理和可验证性给出一针见血的审稿意见。',
+          en: 'Derive a Plugin Architecture Reviewer preset from the current standard preset: map host, client, service and event boundaries first, then give direct review on failure paths, lifecycle cleanup and verifiability.',
+        },
+        constraints: {
+          zh: '保留现有必要工具；不修改宿主标准预设；保持可撤销；用当前运行时证据说话。',
+          en: 'Keep required tools; never edit the bundled standard preset; stay reversible; ground every claim in current-runtime evidence.',
+        },
+      },
+      {
+        id: 'forge2', icon: 'rocket', tone: 'rose', shape: 'bundle', cua: true,
+        label: { zh: '团队发布包', en: 'Team release kit' },
+        brief: {
+          zh: '把现有「DSH 插件工坊」扩展为可分发的团队发布包：增加蓝图收藏与筛选、验收报告导出、可打印的交付摘要与团队使用手册，并保留现有草稿和全部本地功能。',
+          en: 'Evolve DSH Plugin Forge into a distributable team release kit: add blueprint favourites and filters, exportable verification reports, a printable delivery summary and a team handbook while keeping existing drafts and all local-only features.',
+        },
+        constraints: {
+          zh: '兼容旧草稿；中英文与明暗主题都要可用；不引入外部依赖或网络请求；保留现有回滚方式。',
+          en: 'Keep existing drafts compatible; both languages and themes must work; add no external dependencies or network calls; preserve the rollback path.',
+        },
+      },
+    ];
+
+    const BLUEPRINTS = [
+      {
+        id: 'host-tool', icon: 'wrench', tone: 'cyan', shape: 'tool', cua: false,
+        tag: 'HOST · TOOL',
+        title: { zh: '极简 Host 工具', en: 'Minimal Host Tool' },
+        lead: {
+          zh: '让 Agent 获得一项新能力：一个输入清楚、结果可核对、权限边界明确的工具。',
+          en: 'Give the agent one new capability: a tool with a clear input, checkable results and an explicit permission boundary.',
+        },
+        complexity: { zh: '轻度 · 单包', en: 'Light · single package' },
+        steps: {
+          zh: ['先查当前 tools 注册 API 与现有只读样例，确认目标 Agent 真能看见它。', '把参数 schema 和失败语义写清：哪些输入应被拒绝，错误如何让人看懂。', '实现执行函数和稳定返回结构，把副作用与权限边界显式隔离。', '从新会话真实调用，同时检查工具列表、调用证据与返回结果。'],
+          en: ['Check the live tools registration API and a read-only example; confirm the target agent can actually see it.', 'Define the parameter schema and failure semantics: what is rejected, and how errors stay readable.', 'Implement the executor and stable result shape; isolate side effects and permission boundaries explicitly.', 'Call it from a fresh session and inspect the tool list, call evidence and returned result together.'],
+        },
+        question: {
+          zh: '调用者如何判断何时该用、何时不该用这个工具？',
+          en: 'How will the caller know when to use this tool — and when not to?',
+        },
+        files: ['index.js', 'package.json', 'cordis.patch.yml'],
+        brief: {
+          zh: '为 DSH 新增一个只读工具「plugin_audit」：传入本地插件目录，检查 package.json、cordis.patch.yml、入口导出与 locale/icon 是否齐全，返回按严重级别分组的清单与证据路径。先核对当前 tools 注册 API，不修改任何文件。',
+          en: 'Add a read-only tool named plugin_audit to DSH. Given a local plugin directory, inspect package.json, cordis.patch.yml, entry exports, locales and icon, then return findings grouped by severity with evidence paths. Verify the live tools API first and change no files.',
+        },
+        constraints: {
+          zh: '只读；不访问 profile 之外的文件；不自动安装或重载插件；写清调用时机与反例。',
+          en: 'Read-only; stay inside the given profile; never install or reload plugins automatically; document when to call it and when not to.',
+        },
+      },
+      {
+        id: 'client-craft', icon: 'layout', tone: 'violet', shape: 'ui', cua: true,
+        tag: 'CLIENT · INTERFACE',
+        title: { zh: '有灵魂的 Client 面板', en: 'Client Panel with Craft' },
+        lead: {
+          zh: '把功能放进用户看得见的地方：从 Slot 选点、状态模型，到主题自适应的专业界面。',
+          en: 'Put capability where people can see it: from slot selection and state modelling to a theme-aware, professional interface.',
+        },
+        complexity: { zh: '中度 · Host + Client', en: 'Moderate · Host + Client' },
+        steps: {
+          zh: ['确认目标 Slot 的 owner、key、props 与卸载语义，不猜 DOM、不硬改宿主样式。', '先做最小可观察界面：状态和清理全部走 ctx，避免全局副作用。', '用主题 token 打磨信息层级、空态、错误态、键盘焦点和窄屏布局。', '重载后在真实窗口检查语言、主题、刷新持久化与卸载后的表现。'],
+          en: ['Confirm the target slot’s owner, key, props and teardown semantics. Do not guess DOM or override host styles.', 'Build the smallest observable UI first: state and cleanup belong to ctx, with no global side effects.', 'Use theme tokens to refine hierarchy, empty and error states, keyboard focus and narrow layouts.', 'After reload, check language, theme, refresh persistence and unmount behaviour in the real window.'],
+        },
+        question: {
+          zh: '去掉所有装饰之后，这个面板还在帮用户完成哪一步？',
+          en: 'With every ornament removed, which user step does this panel still complete?',
+        },
+        files: ['client.js', 'index.js', 'icon.svg', 'cordis.patch.yml'],
+        brief: {
+          zh: '为 DSH 的插件详情页新增一个「发布前检查」Client 面板：分组展示检查项，支持勾选并保存到本地，提供进度和清空操作；完整支持中英文、明暗主题、键盘操作与窄屏。请选择当前版本真实存在的 slot，并准备实机验证。',
+          en: 'Add a Pre-flight Checks client panel to the DSH plugin detail page. Group the checks, let users tick items and keep them locally, show progress and allow a reset; support both languages, light and dark themes, the keyboard and narrow widths. Choose a real slot in this version and prepare to verify it in the actual UI.',
+        },
+        constraints: {
+          zh: '不修改宿主源码；不创建全局样式；草稿仅存本地，不上传；保留空态与失败反馈。',
+          en: 'Never modify host source; add no global CSS; keep drafts local with no uploads; keep empty and failure states legible.',
+        },
+      },
+      {
+        id: 'expert-preset', icon: 'spark', tone: 'amber', shape: 'preset', cua: true,
+        tag: 'PRESET · AGENT',
+        title: { zh: '专家 Agent 预设', en: 'Expert Agent Preset' },
+        lead: {
+          zh: '不是换一句人设，而是重新编排一个会判断、会取证的专家。',
+          en: 'Not a new costume for the same chatbot — a recomposed expert that judges and verifies.',
+        },
+        complexity: { zh: '中度 · profile 装配', en: 'Moderate · profile composition' },
+        steps: {
+          zh: ['从当前版本的标准预设派生，保留必需的子插件与注入，不手写残缺组合。', '用清晰的原则、工作流和交付标准塑造判断，而不是堆砌形容词。', '配好名称、描述与执行工具边界；重建后核对 YAML、行 id 和关键子插件。', '重载后在预设选择器与新会话里确认人设、工具和实际行为。'],
+          en: ['Derive from the current standard preset and keep required child plugins and injections; never hand-write a partial composition.', 'Shape judgement with clear principles, workflow and delivery standards rather than stacked adjectives.', 'Set up name, description and execution-tool boundaries; after rebuilding, verify YAML, row ids and key child plugins.', 'After reload, confirm the persona, tools and actual behaviour in the preset picker and a fresh session.'],
+        },
+        question: {
+          zh: '这位专家在什么情况下必须拒绝想当然，转而去取证？',
+          en: 'In which situations must this expert refuse to assume and gather evidence instead?',
+        },
+        files: ['persona-prefix.md', 'cordis.patch.yml', 'package.json'],
+        brief: {
+          zh: '为 DSH 设计一个「资深数据可视化审稿人」Agent 预设：收到图表或仪表盘需求时，先检查信息层级、色彩可达性、数据诚实性和交互负担，再给出可执行的修改建议。从当前标准预设派生完整组合，保留必要子插件，并写清设计原则与验证方式。',
+          en: 'Design a Senior Data Visualization Reviewer agent preset for DSH. Given a chart or dashboard request, inspect information hierarchy, colour accessibility, honest data representation and interaction load before giving actionable revisions. Derive the full composition from the current standard preset, keep required child plugins, and explain the design principles and how to validate them.',
+        },
+        constraints: {
+          zh: '不修改宿主标准预设；产出是 profile 级可撤销的预设；保留现有必要工具；人设只写真实可验证的工作标准。',
+          en: 'Never edit the bundled standard preset; deliver a reversible profile-level preset; keep required tools; the persona must describe real, verifiable standards.',
+        },
+      },
+      {
+        id: 'full-bundle', icon: 'layers', tone: 'rose', shape: 'bundle', cua: true,
+        tag: 'FULL-STACK · BUNDLE',
+        title: { zh: '端到端的组合 Bundle', en: 'End-to-end Bundle' },
+        lead: {
+          zh: '把 Host 能力、Client 体验、预设与文档装进同一个可安装、可卸载的包。',
+          en: 'Pack host capability, client experience, preset and docs into one installable, removable bundle.',
+        },
+        complexity: { zh: '进阶 · 完整交付', en: 'Advanced · full delivery' },
+        steps: {
+          zh: ['先画清 Host 服务或工具、Client slot 与 profile patch 的边界和依赖关系。', '拆成小闭环：先证明 Host 能独立工作，再让 Client 消费真实结果。', '统一错误格式、加载态、权限与清理路径；别让界面掩盖失败。', '安装到真实 profile，验证冷启动、重载、升级与卸载后的状态。'],
+          en: ['Map the boundaries and dependencies between host services or tools, client slots and profile patches.', 'Close one loop at a time: prove the host works alone, then let the client consume real results.', 'Unify error shapes, loading states, permissions and cleanup; never let the UI hide failure.', 'Install into a real profile and verify cold start, reload, upgrade and post-uninstall state.'],
+        },
+        question: {
+          zh: '拆掉页面之后，Host 还能独立工作吗？卸载之后，又留下了什么？',
+          en: 'With the page removed, does the host still work? With the bundle removed, what remains behind?',
+        },
+        files: ['package.json', 'client.js', 'index.js', 'locale/*', 'docs/'],
+        brief: {
+          zh: '把「插件工坊」做成一整套可分发的 DSH 组合包：包含 Host 侧只读项目健康检查、Client 侧任务单与交付清单、专属预设与中英文安装文档；从真实 profile 安装并验证重载、升级与卸载。',
+          en: 'Turn Plugin Forge into a complete distributable DSH bundle: a read-only host-side project health check, client-side brief and delivery checklist, a dedicated preset, plus bilingual installation docs. Install into a real profile and verify reload, upgrade and uninstall.',
+        },
+        constraints: {
+          zh: '不依赖未确认的私有 API；不覆盖用户已有预设；保留完整回滚说明与可清理状态。',
+          en: 'No unverified private APIs; never overwrite user presets; keep complete rollback notes and cleanable state.',
+        },
+      },
+    ];
+
+    const AUDIT = [
+      {
+        id: 'frame', icon: 'target', tone: 'cyan',
+        title: { zh: '方向与边界', en: 'Direction & scope' },
+        desc: { zh: '在写第一行代码之前，先知道什么算成功、什么绝不触碰。', en: 'Before the first line of code, know what success means and what must never be touched.' },
+        items: [
+          {
+            id: 'scope',
+            title: { zh: '目标、使用者和成功结果能在一句话里说清', en: 'Goal, user and successful outcome fit in one sentence' },
+            hint: { zh: '如果说不清，先别写代码。', en: 'If you cannot say it clearly, hold the code.' },
+          },
+          {
+            id: 'extension',
+            title: { zh: '已确认最小扩展点，没有重复造轮子', en: 'The smallest extension point is confirmed; no wheel is reinvented' },
+            hint: { zh: '先查当前运行时，再决定是配置、工具还是界面。', en: 'Check the live runtime before choosing config, a tool or a view.' },
+          },
+          {
+            id: 'boundary',
+            title: { zh: '写入范围、权限边界与禁改内容都已写明', en: 'Write scope, permission limits and off-limits areas are explicit' },
+            hint: { zh: '尤其是 profile、会话数据和其他插件。', en: 'Especially profiles, session data and other plugins.' },
+          },
+        ],
+      },
+      {
+        id: 'craft', icon: 'code', tone: 'violet',
+        title: { zh: '实现与生命周期', en: 'Craft & lifecycle' },
+        desc: { zh: '能加载只是起点。它还要在失败、重载和卸载时保持体面。', en: 'Loading is the starting line. It must stay well-behaved through failure, reload and removal.' },
+        items: [
+          {
+            id: 'manifest',
+            title: { zh: '清单、导出、入口与版本约束符合当前 DSH', en: 'Manifest, exports, entries and version constraints match this DSH' },
+            hint: { zh: '包级、bundle 级、client 级声明各归其位。', en: 'Package, bundle and client declarations each live in the right place.' },
+          },
+          {
+            id: 'lifecycle',
+            title: { zh: '订阅、定时器、样式与临时资源都能随插件释放', en: 'Subscriptions, timers, styles and temporary resources are released with the plugin' },
+            hint: { zh: '优先 ctx.effect / disposer，不留进程级副作用。', en: 'Prefer ctx.effect / disposer; leave no process-wide side effects.' },
+          },
+          {
+            id: 'failure',
+            title: { zh: '空态、错误与权限拒绝都有清晰反馈，不吞错', en: 'Empty, error and permission-denied states give clear feedback; no swallowed errors' },
+            hint: { zh: '用户要能看懂发生了什么、下一步做什么。', en: 'A user should see what happened and what to do next.' },
+          },
+        ],
+      },
+      {
+        id: 'experience', icon: 'palette', tone: 'amber',
+        title: { zh: '体验与视觉', en: 'Experience & craft' },
+        desc: { zh: '不止是好看：信息有层级，交互有回应，不同主题和输入方式都体面。', en: 'More than looking good: clear hierarchy, responsive interaction, dignity across themes and input methods.' },
+        items: [
+          {
+            id: 'theme',
+            title: { zh: '界面使用当前主题 token，明暗主题都清晰可读', en: 'Surfaces use live theme tokens and read clearly in light and dark' },
+            hint: { zh: '主内容用语义色；强调色只为装饰和重点服务。', en: 'Semantic tokens for content; accents only for decoration and emphasis.' },
+          },
+          {
+            id: 'a11y',
+            title: { zh: '键盘可达、焦点可见，图标和状态有文本替代', en: 'Keyboard reachable, focus visible, icons and status have text alternatives' },
+            hint: { zh: '用 Tab 和 Enter 完整走一遍，而不是只看鼠标点击。', en: 'Walk it with Tab and Enter, not just mouse clicks.' },
+          },
+          {
+            id: 'responsive',
+            title: { zh: '窄窗口不溢出，长标题和长内容不破版', en: 'Narrow widths do not overflow; long titles and content do not break the layout' },
+            hint: { zh: '按真实可用宽度检查，而不是只测大屏。', en: 'Test at real available widths, not only on a wide screen.' },
+          },
+        ],
+      },
+      {
+        id: 'ship', icon: 'rocket', tone: 'rose',
+        title: { zh: '验证与交付', en: 'Verification & delivery' },
+        desc: { zh: '把「我觉得可以」换成可重放的证据，再把限制说在前面。', en: 'Replace “I think it works” with replayable evidence, and state the limits up front.' },
+        items: [
+          {
+            id: 'loaded',
+            title: { zh: '已在当前运行时确认插件真实加载', en: 'The plugin is confirmed loaded in the current runtime' },
+            hint: { zh: '安装返回成功，不等于界面已经出现。', en: 'A successful install does not prove the UI appeared.' },
+          },
+          {
+            id: 'behavior',
+            title: { zh: '关键路径和至少一个边界已经实测', en: 'The critical path and at least one edge case were actually exercised' },
+            hint: { zh: '只写真正运行过的，未验证项要明确标注。', en: 'Report only what ran; label anything unverified.' },
+          },
+          {
+            id: 'cleanup',
+            title: { zh: '停用、卸载或重启后的影响已经说明与验证', en: 'Effects of disable, uninstall or restart are explained and verified' },
+            hint: { zh: '说清如何撤回，以及哪些状态会被保留。', en: 'Say how to roll back and which state remains.' },
+          },
+        ],
+      },
+    ];
+
+    const CHECK_IDS = AUDIT.flatMap((group) => group.items.map((item) => item.id));
+    const CHECK_TOTAL = CHECK_IDS.length;
+    const EMPTY_CHECKS = Object.freeze({});
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 3. UI dictionaries (line-level prompt copy)
+    // ────────────────────────────────────────────────────────────────────────
+
+    const PROMPT_COPY = {
+      zh: {
+        title: '插件开发任务单',
+        intro: '请作为 DSH 插件开发专家，按下面这张任务单推进。读完后先复述你理解的验收结果；如关键信息缺失，先提一个最影响实现的问题，其余采用保守默认。',
+        goal: '目标',
+        goalPlaceholder: '（在这里写清：谁在什么场景下，需要什么结果。）',
+        shape: '插件形态',
+        shapeDeliverables: '对应交付',
+        deliverables: {
+          tool: 'index.js、package.json、cordis.patch.yml，以及最小验证步骤',
+          ui: 'index.js、client.js、package.json、cordis.patch.yml、icon.svg、locale/zh.json、locale/en.json',
+          preset: 'persona-prefix.md、完整的 cordis.patch.yml、package.json 与安装/回滚说明',
+          bundle: 'Host 与 Client 入口、package.json、cordis.patch.yml、icon.svg、双语 locale、docs 与 README',
+        },
+        constraints: '边界与约束',
+        constraintsPlaceholder: '（暂无额外约束。请只改必要范围，不触碰用户配置和其他插件。）',
+        acceptance: '验收标准',
+        accLoaded: '装配成功：插件在当前 profile 真实启用，清单、入口与导出无报错。',
+        accHappy: '功能正确：主路径按预期工作；实际调用工具、检查数据或查看界面，而不是只看静态代码。',
+        accEdge: '边界可靠：至少覆盖一个失败、空状态或权限边界，并给出可理解的反馈。',
+        accCleanup: '可撤销：说明停用、卸载或重启后的影响，并清理自己创建的测试状态。',
+        accCuaOn: '实机验收（CUA）：在真实 GUI / 桌面走完关键路径，留存截图、操作或观察摘要。',
+        accCuaOff: '本次不要求桌面验收；请说明理由，并在交付中写清仍需补充的验证。',
+        rules: '工作方式',
+        ruleCurrent: '先加载 dsh-doc，并以当前安装版本的源码和运行时为准；不确定的 API 不要编造。',
+        rulePlan: '动手前先用几句话说明：扩展点、最小变更、失败路径、卸载方式与验证方法。',
+        ruleVerify: '安装和状态变更走受支持的路径；没有实际执行的验证不要写成通过。',
+        ruleReport: '最后给出：改动文件、验证证据、生效范围、已知限制与撤回方法。',
+        cuaRequested: '需要（真实界面取证）',
+        cuaNotRequested: '不要求',
+      },
+      en: {
+        title: 'DSH Plugin Brief',
+        intro: 'Act as a DSH plugin development expert and work from the brief below. First restate the acceptance outcome in your own words. If critical information is missing, ask the single question that most affects implementation; use conservative defaults for the rest.',
+        goal: 'Goal',
+        goalPlaceholder: '(Describe who needs what outcome, in which situation.)',
+        shape: 'Plugin shape',
+        shapeDeliverables: 'Deliverables',
+        deliverables: {
+          tool: 'index.js, package.json, cordis.patch.yml, plus minimal verification steps',
+          ui: 'index.js, client.js, package.json, cordis.patch.yml, icon.svg, locale/zh.json, locale/en.json',
+          preset: 'persona-prefix.md, the complete cordis.patch.yml, package.json, plus install and rollback notes',
+          bundle: 'host and client entries, package.json, cordis.patch.yml, icon.svg, bilingual locales, docs and README',
+        },
+        constraints: 'Boundaries & constraints',
+        constraintsPlaceholder: '(No extra constraints supplied. Keep changes minimal and never touch user configuration or unrelated plugins.)',
+        acceptance: 'Acceptance criteria',
+        accLoaded: 'Assembly: the plugin is genuinely enabled in the current profile; manifest, entries and exports load without errors.',
+        accHappy: 'Behaviour: the main path works as intended. Exercise the tool, inspect the data or view the interface — do not rely on reading code alone.',
+        accEdge: 'Boundaries: cover at least one failure, empty state or permission edge with understandable feedback.',
+        accCleanup: 'Reversibility: explain the effect of disabling, uninstalling or restarting, and clean up test state you created.',
+        accCuaOn: 'Real-desktop acceptance (CUA): walk the critical path in the actual GUI/desktop and keep screenshots or observed evidence.',
+        accCuaOff: 'No desktop acceptance is required for this task. Explain why and state which verification still remains.',
+        rules: 'How to work',
+        ruleCurrent: 'Load dsh-doc first and ground every API claim in the installed version’s source or runtime; never invent interfaces.',
+        rulePlan: 'Before changing anything, briefly state the extension point, smallest change, failure paths, teardown and verification method.',
+        ruleVerify: 'Use supported paths for install and state changes. Never report a check as passed unless it actually ran.',
+        ruleReport: 'Finish with changed files, verification evidence, scope of effect, known limits and how to roll back.',
+        cuaRequested: 'Required (real-interface evidence)',
+        cuaNotRequested: 'Not required',
+      },
+    };
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 4. Pure helpers and state
+    // ────────────────────────────────────────────────────────────────────────
+
+    const pick = (value, lang) => (value && typeof value === 'object' ? value[lang] || value.zh : value);
+    const shapeById = (id) => SHAPES.find((shape) => shape.id === id) || SHAPES[1];
+    function buildBrief(state, lang) {
+      const copy = PROMPT_COPY[lang] || PROMPT_COPY.zh;
+      const shape = shapeById(state.shape);
+      const goal = (state.brief || '').trim() || copy.goalPlaceholder;
+      const constraints = (state.constraints || '').trim() || copy.constraintsPlaceholder;
+      const lines = [
+        '# ' + copy.title,
+        '',
+        '> ' + copy.intro,
+        '',
+        '## 1. ' + copy.goal,
+        goal,
+        '',
+        '## 2. ' + copy.shape,
+        '- ' + pick(shape.name, lang) + ' — ' + pick(shape.desc, lang),
+        '- ' + copy.shapeDeliverables + ': ' + copy.deliverables[shape.id],
+        '',
+        '## 3. ' + copy.constraints,
+        constraints,
+        '',
+        '## 4. ' + copy.acceptance,
+        '- [ ] ' + copy.accLoaded,
+        '- [ ] ' + copy.accHappy,
+        '- [ ] ' + copy.accEdge,
+        '- [ ] ' + copy.accCleanup,
+        state.cua ? '- [ ] ' + copy.accCuaOn : '- [ ] ' + copy.accCuaOff,
+        '',
+        '## 5. ' + copy.rules,
+        '- ' + copy.ruleCurrent,
+        '- ' + copy.rulePlan,
+        '- ' + copy.ruleVerify,
+        '- ' + copy.ruleReport,
+      ];
+      return lines.join('\n');
+    }
+
+    function readinessOf(state) {
+      const briefLength = Array.from((state.brief || '').trim()).length;
+      const constraintLength = Array.from((state.constraints || '').trim()).length;
+      const goalScore = Math.min(50, Math.round(Math.min(briefLength, 60) * (50 / 60)));
+      const constraintScore = Math.min(20, Math.round(Math.min(constraintLength, 40) * (20 / 40)));
+      const shapeScore = shapeById(state.shape) ? 15 : 0;
+      const cuaScore = state.cua ? 15 : 0;
+      const score = Math.max(0, Math.min(100, goalScore + constraintScore + shapeScore + cuaScore));
+      const level = score < 35 ? 0 : score < 65 ? 1 : score < 90 ? 2 : 3;
+      return { score, level };
+    }
+
+    const DEFAULT_STATE = Object.freeze({
+      tab: 'composer',
+      brief: '',
+      shape: 'ui',
+      cua: true,
+      constraints: '',
+      checks: {},
+      favorites: {},
+    });
+
+    function validShape(id) {
+      return SHAPES.some((shape) => shape.id === id) ? id : DEFAULT_STATE.shape;
+    }
+
+    function normaliseChecks(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const clean = {};
+      for (const id of CHECK_IDS) if (raw[id] === true) clean[id] = true;
+      return clean;
+    }
+
+    function normaliseFavorites(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const clean = {};
+      for (const blueprint of BLUEPRINTS) if (raw[blueprint.id] === true) clean[blueprint.id] = true;
+      return clean;
+    }
+
+    function loadState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { state: { ...DEFAULT_STATE }, storageOk: true };
+        const parsed = JSON.parse(raw);
+        return {
+          state: {
+            tab: ['composer', 'blueprints', 'audit'].includes(parsed.tab) ? parsed.tab : 'composer',
+            brief: typeof parsed.brief === 'string' ? parsed.brief.slice(0, 8000) : '',
+            shape: validShape(parsed.shape),
+            cua: typeof parsed.cua === 'boolean' ? parsed.cua : true,
+            constraints: typeof parsed.constraints === 'string' ? parsed.constraints.slice(0, 4000) : '',
+            checks: normaliseChecks(parsed.checks),
+            favorites: normaliseFavorites(parsed.favorites),
+          },
+          storageOk: true,
+        };
+      } catch (error) {
+        return { state: { ...DEFAULT_STATE }, storageOk: false };
+      }
+    }
+
+    function persistState(state) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function exportFilename() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return 'dsh-plugin-brief-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '.md';
+    }
+
+    async function copyText(text) {
+      let ok = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (error) {
+        ok = false;
+      }
+      if (ok) return true;
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        area.style.pointerEvents = 'none';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        ok = document.execCommand('copy');
+        area.remove();
+      } catch (error) {
+        ok = false;
+      }
+      return ok;
+    }
+
+    function downloadText(text, filename) {
+      try {
+        const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function toggleConstraintChip(raw, chip, lang) {
+      const variants = Object.keys(chip.text).map((key) => chip.text[key]);
+      const lines = (raw || '').split('\n').map((line) => line.trim()).filter(Boolean);
+      const before = lines.length;
+      const kept = lines.filter((line) => !variants.includes(line));
+      if (kept.length === before) kept.push(chip.text[lang] || chip.text.zh);
+      return kept.join('\n').slice(0, 1200);
+    }
+
+    function isConstraintChipOn(raw, chip) {
+      const value = raw || '';
+      return Object.keys(chip.text).some((key) => value.includes(chip.text[key]));
+    }
+
+    function buildAuditReport(state, lang) {
+      const drawCopy = PROMPT_COPY[lang] || PROMPT_COPY.zh;
+      const reportCopy = lang === 'en' ? EN : ZH;
+      const checks = state.checks || EMPTY_CHECKS;
+      const done = CHECK_IDS.reduce((count, id) => count + (checks[id] === true ? 1 : 0), 0);
+      const percent = Math.round((done / CHECK_TOTAL) * 100);
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+      const shape = shapeById(state.shape);
+      const lines = [
+        '# ' + drawCopy.title + ' · ' + (lang === 'en' ? 'Delivery report' : '验收报告'),
+        '',
+        '> ' + reportCopy.auditReportGenerated + ': ' + stamp,
+        '',
+        '## ' + reportCopy.auditReportSummary,
+        '- ' + done + ' / ' + CHECK_TOTAL + ' · ' + percent + '%',
+        '',
+        '## ' + reportCopy.auditReportShape,
+        '- ' + pick(shape.name, lang) + ' — ' + pick(shape.desc, lang),
+      ];
+      const goal = (state.brief || '').trim();
+      if (goal) lines.push('', '## ' + reportCopy.auditReportProject, goal);
+      for (const group of AUDIT) {
+        const groupDone = group.items.reduce((count, item) => count + (checks[item.id] === true ? 1 : 0), 0);
+        lines.push('', '## ' + pick(group.title, lang) + ' · ' + groupDone + '/' + group.items.length);
+        for (const item of group.items) lines.push('- [' + (checks[item.id] === true ? 'x' : ' ') + '] ' + pick(item.title, lang));
+      }
+      lines.push('', '---', 'DSH Plugin Forge v' + FORGE_VERSION + ' · local-only delivery checklist');
+      return lines.join('\n');
+    }
+
+    function reportFilename() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return 'dsh-plugin-delivery-report-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '.md';
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 5. Icons and the hero emblem (inline SVG, no external assets)
+    // ────────────────────────────────────────────────────────────────────────
+
+    const ICONS = {
+      spark: ['M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9L12 3Z', 'M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z'],
+      target: ['M12 3v3M12 18v3M3 12h3M18 12h3', 'M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10Z', 'M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3Z'],
+      wrench: ['M14.7 6.3a4.2 4.2 0 0 0-5.5 5.2L4 16.7V20h3.3l5.2-5.2a4.2 4.2 0 0 0 5.2-5.5l-2.8 2.8-2.8-2.8 2.6-3Z'],
+      layout: ['M4 5h16v14H4Z', 'M4 9h16M9 9v10'],
+      layers: ['M12 3 3 8l9 5 9-5-9-5Z', 'm3 12 9 5 9-5', 'm3 16 9 5 9-5'],
+      clock: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z', 'M12 7v5l3.2 2'],
+      monitor: ['M3.5 4.5h17v12h-17Z', 'M8.5 20h7M12 16.5V20'],
+      copy: ['M9 9h10.5v11H9Z', 'M5.5 16V4H15v3.5'],
+      check: ['m4.5 12.5 5 5L20 6.8'],
+      download: ['M12 3v12M7.5 11 12 15.5 16.5 11', 'M4 20h16'],
+      reset: ['M4.5 11a7.7 7.7 0 1 1 2.3 6', 'M4.5 5.5V11H10'],
+      arrow: ['M5 12h14M13 6l6 6-6 6'],
+      shield: ['M12 3 4.8 6v5.2c0 4.3 2.8 7.4 7.2 9.8 4.4-2.4 7.2-5.5 7.2-9.8V6L12 3Z', 'm8.8 12 2.2 2.2 4.2-4.4'],
+      scan: ['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4', 'M8.5 12h7M12 8.5v7'],
+      palette: ['M12 3a9 9 0 1 0 0 18c1.3 0 2-.7 2-1.6 0-.8-.5-1.2-.5-2 0-.9.7-1.6 1.7-1.6H17a4 4 0 0 0 4-4.1C20.6 6.9 16.8 3 12 3Z', 'M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01'],
+      code: ['m8.5 7-5 5 5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15'],
+      rocket: ['M14 4c2.8-.2 5 .9 6 2 .9 1.2 1.5 3.2 1.2 6l-4.6 4.6-4-4L14 4Z', 'M9.5 9.5 6 11l-2 4 5-1M14.5 16.5 13 20l-4 1 1.4-5M15.8 8.2h.01', 'M6 17c-2 1.3-2.5 3-2 4 1 .4 2.7 0 4-2'],
+      trash: ['M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5'],
+      info: ['M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Z', 'M12 11v5M12 7.8h.01'],
+      alert: ['M12 3 2.8 19.5h18.4L12 3Z', 'M12 9v5M12 17h.01'],
+      bolt: ['M13 2 4.5 13H11l-1 9 8.5-11H12l1-9Z'],
+      book: ['M4 5.5C6.5 4.2 9 4.3 11.5 6v14C9 18.3 6.5 18.2 4 19.5v-14ZM20 5.5C17.5 4.2 15 4.3 12.5 6v14c2.5-1.7 5-1.8 7.5-.5v-14Z'],
+      search: ['M10.8 4.5a6.3 6.3 0 1 0 0 12.6a6.3 6.3 0 0 0 0-12.6Z', 'm15.5 15.5 4.3 4.3'],
+      star: ['m12 3.6 2.55 5.2 5.75.85-4.15 4.05.98 5.7L12 16.7l-5.13 2.7.98-5.7L3.7 9.65l5.75-.85L12 3.6Z'],
+      x: ['M6 6l12 12M18 6 6 18'],
+      file: ['M6 3h8l4 4v14H6Z', 'M14 3v4h4'],
+      copy: ['M9 9h11v11H9Z', 'M5 15V4h11'],
+    };
+
+    function Icon({ name, size = 18, strokeWidth = 1.8, filled = false }) {
+      const paths = ICONS[name] || ICONS.spark;
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, fill: filled ? 'currentColor' : 'none', stroke: 'currentColor',
+        strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth, 'aria-hidden': 'true', focusable: 'false',
+      }, paths.map((d, index) => h('path', { key: index, d })));
+    }
+
+    function Emblem() {
+      return h('div', { className: 'pf-hero-art', 'aria-hidden': 'true' },
+        h('svg', { className: 'pf-emblem', viewBox: '0 0 240 220', fill: 'none', focusable: 'false' },
+          h('defs', null,
+            h('linearGradient', { id: 'pfg-top', x1: '66', y1: '60', x2: '180', y2: '102', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#7CF2FF' }), h('stop', { offset: '1', stopColor: '#3C8CFF' })),
+            h('linearGradient', { id: 'pfg-left', x1: '62', y1: '86', x2: '118', y2: '170', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#666BFF' }), h('stop', { offset: '1', stopColor: '#A86BFF' })),
+            h('linearGradient', { id: 'pfg-right', x1: '178', y1: '86', x2: '120', y2: '172', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#FF6CB8' }), h('stop', { offset: '0.54', stopColor: '#9B6DFF' }), h('stop', { offset: '1', stopColor: '#5768FF' })),
+            h('linearGradient', { id: 'pfg-edge', x1: '62', y1: '50', x2: '178', y2: '136', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#D5FAFF' }), h('stop', { offset: '0.5', stopColor: '#C9BDFF' }), h('stop', { offset: '1', stopColor: '#FFD3E9' })),
+            h('linearGradient', { id: 'pfg-ring', x1: '18', y1: '80', x2: '222', y2: '130', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#4DE3FF' }), h('stop', { offset: '0.52', stopColor: '#9B84FF' }), h('stop', { offset: '1', stopColor: '#FF8FC8' })),
+            h('linearGradient', { id: 'pfg-star', x1: '186', y1: '30', x2: '218', y2: '66', gradientUnits: 'userSpaceOnUse' }, h('stop', { stopColor: '#FFF0A6' }), h('stop', { offset: '1', stopColor: '#FF9D4D' })),
+            h('radialGradient', { id: 'pfg-glow', cx: '0', cy: '0', r: '1', gradientUnits: 'userSpaceOnUse', gradientTransform: 'translate(120 108) rotate(90) scale(98)' }, h('stop', { stopColor: '#735CFF', stopOpacity: '0.42' }), h('stop', { offset: '1', stopColor: '#735CFF', stopOpacity: '0' })),
+          ),
+          h('circle', { cx: '120', cy: '110', r: '98', fill: 'url(#pfg-glow)', opacity: '0.9' }),
+          h('g', { className: 'pf-orbit pf-orbit-back' },
+            h('g', { transform: 'rotate(-28 120 110)' },
+              h('ellipse', { cx: '120', cy: '110', rx: '104', ry: '39', stroke: 'url(#pfg-ring)', strokeWidth: '1.35', opacity: '0.72' }),
+              h('circle', { cx: '16', cy: '110', r: '4.2', fill: '#FFD166', stroke: '#FFF4CE', strokeWidth: '1' }),
+              h('circle', { cx: '224', cy: '110', r: '3', fill: '#65EBFF' }),
+            ),
+          ),
+          h('g', { className: 'pf-orbit pf-orbit-mid' },
+            h('g', { transform: 'rotate(35 120 110)' },
+              h('ellipse', { cx: '120', cy: '110', rx: '88', ry: '31', stroke: 'url(#pfg-ring)', strokeWidth: '1', strokeDasharray: '2 8', strokeLinecap: 'round', opacity: '0.62' }),
+              h('circle', { cx: '32', cy: '110', r: '3.4', fill: '#FF89C4', stroke: '#FFE0F0', strokeWidth: '0.7' }),
+              h('circle', { cx: '208', cy: '110', r: '2.6', fill: '#8DF2D4' }),
+            ),
+          ),
+          h('g', { className: 'pf-core' },
+            h('path', { d: 'M120 44 178 78 120 112 62 78Z', fill: 'url(#pfg-top)' }),
+            h('path', { d: 'M62 86 118 118 118 172 62 140Z', fill: 'url(#pfg-left)' }),
+            h('path', { d: 'M178 86 122 118 122 172 178 140Z', fill: 'url(#pfg-right)' }),
+            h('path', { d: 'M120 112V170', stroke: '#1D1554', strokeOpacity: '0.38', strokeWidth: '1.5', strokeLinecap: 'round' }),
+            h('path', { d: 'M120 45 177 78.5 120 112 63 78.5 120 45Z', stroke: 'url(#pfg-edge)', strokeOpacity: '0.85', strokeWidth: '1.25', strokeLinejoin: 'round' }),
+            h('path', { d: 'M63 86.5 117.5 118V170', stroke: '#E1E5FF', strokeOpacity: '0.28', strokeWidth: '1.1', strokeLinejoin: 'round' }),
+            h('path', { d: 'M145 137 150 150 163 155 150 160 145 173 140 160 127 155 140 150Z', fill: '#FFDFF1', fillOpacity: '0.18' }),
+            h('path', { d: 'M119 65.5 121.3 72.7 128.5 75 121.3 77.3 119 84.5 116.7 77.3 109.5 75 116.7 72.7Z', fill: '#F2FDFF', opacity: '0.94' }),
+            h('path', { d: 'M92 100 98 103 96 117 90 114Z', fill: '#E4F7FF', opacity: '0.22' }),
+            h('path', { d: 'M149 101 156 97.5 160 101 153 105Z', fill: '#FFE5F3', opacity: '0.18' }),
+          ),
+          h('g', { className: 'pf-spark-main' },
+            h('path', { d: 'M199 33 203 45 215 49 203 53 199 65 195 53 183 49 195 45Z', fill: 'url(#pfg-star)', stroke: '#9A4C12', strokeOpacity: '0.22', strokeWidth: '0.7', strokeLinejoin: 'round' }),
+            h('circle', { cx: '221', cy: '67', r: '2.1', fill: '#FFD37D', opacity: '0.92' }),
+            h('circle', { cx: '173', cy: '24', r: '1.4', fill: '#E9D5FF', opacity: '0.7' }),
+          ),
+        ),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 6. Composer view
+    // ────────────────────────────────────────────────────────────────────────
+
+    function lineClass(line) {
+      if (line.startsWith('# ')) return 'pf-line pf-line-h1';
+      if (line.startsWith('## ')) return 'pf-line pf-line-h2';
+      if (line.startsWith('> ')) return 'pf-line pf-line-quote';
+      if (line.startsWith('- [ ] ')) return 'pf-line pf-line-check';
+      if (line.startsWith('- ')) return 'pf-line pf-line-li';
+      return 'pf-line';
+    }
+
+    function Composer({ t, lang, state, update, resetComposer, notice, setNotice }) {
+      const { score, level } = readinessOf(state);
+      const prompt = useMemo(() => buildBrief(state, lang), [state, lang]);
+      const clipRef = useRef(null);
+      const focusGoal = () => {
+        const input = document.getElementById('pf-brief');
+        if (input && typeof input.focus === 'function') input.focus();
+      };
+      const copy = async () => {
+        let ok = false;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(prompt);
+            ok = true;
+          }
+        } catch (error) {
+          ok = false;
+        }
+        if (!ok) {
+          try {
+            const area = clipRef.current;
+            if (area) {
+              area.focus();
+              area.select();
+              ok = document.execCommand('copy');
+              area.blur();
+            }
+          } catch (error) {
+            ok = false;
+          }
+        }
+        setNotice(ok ? 'copied' : 'copyFailed');
+      };
+      const download = () => {
+        try {
+          const blob = new Blob([prompt], { type: 'text/markdown;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = exportFilename();
+          anchor.style.display = 'none';
+          anchor.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          setNotice('downloaded');
+        } catch (error) {
+          setNotice('downloadFailed');
+        }
+      };
+      const loadExample = (example) => {
+        update({ brief: pick(example.brief, lang), shape: example.shape, cua: example.cua, constraints: pick(example.constraints, lang) });
+        setNotice('example');
+        window.setTimeout(focusGoal, 0);
+      };
+      const resizeMeter = { width: score + '%' };
+      return h('div', { className: 'pf-panel pf-editor', role: 'tabpanel', id: 'pf-panel-compose', 'aria-labelledby': 'pf-tab-compose' },
+        h('section', { className: 'pf-card pf-form', 'aria-labelledby': 'pf-editor-title' },
+          h('p', { className: 'pf-eyebrow' }, t('editorEyebrow')),
+          h('h3', { className: 'pf-h3', id: 'pf-editor-title' }, t('editorTitle')),
+          h('p', { className: 'pf-lead' }, t('editorLead')),
+
+          h('div', { className: 'pf-field' },
+            h('div', { className: 'pf-label-row' },
+              h('label', { className: 'pf-label', htmlFor: 'pf-brief' }, h('span', { className: 'pf-step-dot', 'aria-hidden': 'true' }, '01'), t('goalLabel')),
+              h('span', { className: 'pf-count', 'aria-hidden': 'true' }, (state.brief || '').trim().length + ' / 60+'),
+            ),
+            h('span', { className: 'pf-hint', id: 'pf-brief-hint' }, t('goalHint')),
+            h('textarea', {
+              id: 'pf-brief', className: 'pf-textarea', rows: 4, maxLength: 1800,
+              value: state.brief, placeholder: t('goalPlaceholder'), 'aria-describedby': 'pf-brief-hint',
+              onChange: (event) => update({ brief: event.target.value }),
+            }),
+            h('p', { className: 'pf-examples-label' }, t('examplesLabel')),
+            h('div', { className: 'pf-examples' }, EXAMPLES.map((example) => h('button', {
+              key: example.id, type: 'button', className: 'pf-example pf-tone-' + example.tone,
+              onClick: () => loadExample(example), title: pick(example.brief, lang),
+            }, h(Icon, { name: example.icon, size: 13 }), h('span', null, pick(example.label, lang))))),
+          ),
+
+          h('div', { className: 'pf-field' },
+            h('div', { className: 'pf-label-row' },
+              h('span', { className: 'pf-label', id: 'pf-shape-label' }, h('span', { className: 'pf-step-dot', 'aria-hidden': 'true' }, '02'), t('shapeLabel')),
+              h('span', { className: 'pf-count pf-count-soft' }, t('shapeHint')),
+            ),
+            h('div', { className: 'pf-shapes', role: 'radiogroup', 'aria-labelledby': 'pf-shape-label' }, SHAPES.map((shape) => {
+              const selected = state.shape === shape.id;
+              return h('button', {
+                key: shape.id, type: 'button', role: 'radio', 'aria-checked': selected,
+                className: 'pf-shape pf-tone-' + shape.tone, onClick: () => update({ shape: shape.id }),
+              },
+                h('span', { className: 'pf-shape-icon' }, h(Icon, { name: shape.icon, size: 18 })),
+                h('span', { className: 'pf-shape-text' },
+                  h('span', { className: 'pf-shape-name' }, pick(shape.name, lang)),
+                  h('span', { className: 'pf-shape-desc' }, pick(shape.desc, lang)),
+                ),
+                selected ? h('span', { className: 'pf-shape-check' }, h(Icon, { name: 'check', size: 10, strokeWidth: 2.6 })) : null,
+              );
+            })),
+          ),
+
+          h('div', { className: 'pf-field' },
+            h('div', { className: 'pf-label-row' },
+              h('label', { className: 'pf-label', htmlFor: 'pf-constraints' }, h('span', { className: 'pf-step-dot', 'aria-hidden': 'true' }, '03'), t('constraintsLabel')),
+              h('span', { className: 'pf-badge-soft' }, t('constraintsOptional')),
+            ),
+            h('textarea', {
+              id: 'pf-constraints', className: 'pf-textarea pf-textarea-small', rows: 3, maxLength: 1200,
+              value: state.constraints, placeholder: t('constraintsPlaceholder'), onChange: (event) => update({ constraints: event.target.value }),
+            }),
+            h('div', { className: 'pf-shelf' },
+              h('span', { className: 'pf-shelf-label' }, t('constraintShelfLabel')),
+              h('div', { className: 'pf-shelf-chips' }, CONSTRAINT_CHIPS.map((chip) => {
+                const on = isConstraintChipOn(state.constraints, chip);
+                return h('button', {
+                  key: chip.id, type: 'button', className: 'pf-shelf-chip pf-tone-' + chip.tone, 'aria-pressed': on,
+                  onClick: () => update({ constraints: toggleConstraintChip(state.constraints, chip, lang) }),
+                },
+                  h(Icon, { name: on ? 'check' : chip.icon, size: 12, strokeWidth: 2 }),
+                  h('span', null, pick(chip.label, lang)),
+                );
+              })),
+            ),
+          ),
+
+          h('div', { className: 'pf-switch-card' },
+            h('div', { className: 'pf-switch-copy' },
+              h('span', { className: 'pf-switch-icon' }, h(Icon, { name: 'monitor', size: 17 })),
+              h('div', null,
+                h('span', { className: 'pf-switch-title', id: 'pf-cua-label' }, t('cuaTitle')),
+                h('span', { className: 'pf-switch-desc' }, t('cuaDesc')),
+              ),
+            ),
+            h('button', {
+              type: 'button', role: 'switch', className: 'pf-switch', 'aria-checked': state.cua,
+              'aria-labelledby': 'pf-cua-label', onClick: () => update({ cua: !state.cua }),
+            }),
+          ),
+        ),
+
+        h('aside', { className: 'pf-card pf-preview', 'aria-labelledby': 'pf-preview-title' },
+          h('div', { className: 'pf-preview-head' },
+            h('div', null,
+              h('p', { className: 'pf-eyebrow' }, t('previewKicker')),
+              h('h3', { className: 'pf-preview-title', id: 'pf-preview-title' }, t('previewTitle')),
+            ),
+            h('span', { className: 'pf-savepill', 'data-ok': state.storageOk !== false },
+              h(Icon, { name: state.storageOk === false ? 'alert' : 'shield', size: 11 }),
+              t(state.storageOk === false ? 'notSavedLabel' : 'savedLabel'),
+            ),
+          ),
+          h('div', { className: 'pf-readiness' },
+            h('span', { className: 'pf-ready-label' }, t('readyLabel')),
+            h('span', { className: 'pf-ready-value' }, h('strong', null, score + '%'), ' · ', t('ready' + level)),
+          ),
+          h('div', { className: 'pf-meter', role: 'progressbar', 'aria-label': t('readyLabel'), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': score },
+            h('span', { className: 'pf-meter-fill', style: resizeMeter }),
+          ),
+          h('div', { className: 'pf-prompt', tabIndex: 0, role: 'region', 'aria-label': t('previewAria') },
+            prompt.split('\n').map((line, index) => h('div', { key: index, className: lineClass(line) }, line || ' ')),
+          ),
+          h('div', { className: 'pf-actions' },
+            h('button', { type: 'button', className: 'pf-btn-primary', onClick: copy },
+              h(Icon, { name: notice === 'copied' ? 'check' : 'copy', size: 15, strokeWidth: 2 }),
+              notice === 'copied' ? t('copiedLabel') : t('copyLabel'),
+            ),
+            h('button', { type: 'button', className: 'pf-btn-ghost', onClick: download, title: t('downloadLabel') },
+              h(Icon, { name: 'download', size: 14, strokeWidth: 1.9 }), t('downloadLabel'),
+            ),
+            h('button', { type: 'button', className: 'pf-btn-quiet', onClick: () => { resetComposer(); setNotice('reset'); } },
+              h(Icon, { name: 'reset', size: 13, strokeWidth: 1.9 }), t('resetLabel'),
+            ),
+          ),
+          h('span', { className: 'pf-copy-hint' }, t('copyHint')),
+          notice ? h('div', { className: 'pf-notice', role: 'status', 'aria-live': 'polite', 'data-tone': notice === 'copyFailed' || notice === 'downloadFailed' ? 'warn' : 'info' },
+            h(Icon, { name: notice === 'copyFailed' || notice === 'downloadFailed' ? 'alert' : 'spark', size: 13 }),
+            h('span', null, t('notice' + notice.charAt(0).toUpperCase() + notice.slice(1))),
+          ) : null,
+          h('textarea', { ref: clipRef, className: 'pf-clip', readOnly: true, tabIndex: -1, 'aria-hidden': 'true', value: prompt }),
+        ),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 7. Blueprint view
+    // ────────────────────────────────────────────────────────────────────────
+
+    function Blueprints({ t, lang, useBlueprint, favorites, onToggleFavorite }) {
+      const [query, setQuery] = React.useState('');
+      const [shapeFilter, setShapeFilter] = React.useState('all');
+      const [favOnly, setFavOnly] = React.useState(false);
+      const saved = favorites || {};
+      const needle = query.trim().toLowerCase();
+
+      const filtered = BLUEPRINTS
+        .map((blueprint, index) => ({ blueprint, index }))
+        .filter(({ blueprint }) => {
+          if (favOnly && saved[blueprint.id] !== true) return false;
+          if (shapeFilter !== 'all' && blueprint.shape !== shapeFilter) return false;
+          if (!needle) return true;
+          // Search the whole blueprint, not just its card: a user who remembers
+          // a phrase from the brief, a boundary or an implementation step
+          // should still find the route. Both languages are indexed so a note
+          // stays findable after switching the interface language.
+          const haystack = [
+            blueprint.id, blueprint.tag, blueprint.shape, ...blueprint.files,
+            ...['zh', 'en'].flatMap((locale) => [
+              pick(blueprint.title, locale), pick(blueprint.lead, locale),
+              pick(blueprint.complexity, locale), pick(blueprint.question, locale),
+              pick(blueprint.brief, locale), pick(blueprint.constraints, locale),
+              ...(blueprint.steps[locale] || []),
+            ]),
+          ].join(' ').toLowerCase();
+          return haystack.includes(needle);
+        });
+      const shape = (id) => SHAPES.find((item) => item.id === id) || SHAPES[0];
+      const hasFilter = Boolean(needle) || shapeFilter !== 'all' || favOnly;
+      const clearFilters = () => { setQuery(''); setShapeFilter('all'); setFavOnly(false); };
+      const savedCount = BLUEPRINTS.filter((blueprint) => saved[blueprint.id] === true).length;
+
+      return h('div', { className: 'pf-panel', role: 'tabpanel', id: 'pf-panel-blueprints', 'aria-labelledby': 'pf-tab-blueprints' },
+        h('header', { className: 'pf-library-head' },
+          h('div', null,
+            h('p', { className: 'pf-eyebrow' }, t('blueprintEyebrow')),
+            h('h3', { className: 'pf-h3' }, t('blueprintTitle')),
+            h('p', { className: 'pf-lead' }, t('blueprintLead') + ' · ' + savedCount + ' ★'),
+          ),
+          h('span', { className: 'pf-library-mark', 'aria-hidden': 'true' }, h(Icon, { name: 'book', size: 20 }), h('span', null, '04 ROUTES')),
+        ),
+        h('div', { className: 'pf-library-tools' },
+          h('label', { className: 'pf-search', htmlFor: 'pf-bp-search' },
+            h(Icon, { name: 'search', size: 16 }),
+            h('span', { className: 'pf-sr-only' }, t('blueprintSearchLabel')),
+            h('input', {
+              id: 'pf-bp-search', type: 'search', value: query, maxLength: 80, placeholder: t('blueprintSearchPlaceholder'),
+              autoComplete: 'off', spellCheck: false, onChange: (event) => setQuery(event.target.value),
+            }),
+            query ? h('button', { type: 'button', className: 'pf-search-clear', 'aria-label': t('blueprintClear'), onClick: () => setQuery('') }, h(Icon, { name: 'x', size: 14 })) : null,
+          ),
+          h('button', {
+            type: 'button', className: 'pf-fav-toggle', 'aria-pressed': favOnly,
+            onClick: () => setFavOnly(!favOnly),
+          }, h(Icon, { name: 'star', size: 15, filled: favOnly }), h('span', null, t('blueprintFavOnly')), h('span', { className: 'pf-count' }, savedCount)),
+        ),
+        h('div', { className: 'pf-shape-filters', role: 'group', 'aria-label': t('blueprintFilterLabel') },
+          h('button', { type: 'button', className: 'pf-shape-filter', 'aria-pressed': shapeFilter === 'all', onClick: () => setShapeFilter('all') }, t('blueprintAll')),
+          SHAPES.map((item) => h('button', {
+            key: item.id, type: 'button', className: 'pf-shape-filter pf-tone-' + item.tone, 'aria-pressed': shapeFilter === item.id,
+            onClick: () => setShapeFilter(item.id),
+          }, h(Icon, { name: item.icon, size: 14 }), pick(item.name, lang))),
+        ),
+        h('div', { className: 'pf-library-meta' },
+          h('span', { 'aria-live': 'polite' }, filtered.length + ' / 04 · ' + t('blueprintResults')),
+          hasFilter ? h('button', { type: 'button', className: 'pf-link', onClick: clearFilters }, t('blueprintClear')) : null,
+        ),
+        filtered.length === 0 ? h('div', { className: 'pf-bp-empty' },
+          h('span', { className: 'pf-bp-empty-icon' }, h(Icon, { name: 'search', size: 28 })),
+          h('h4', null, t('blueprintEmptyTitle')),
+          h('p', null, t('blueprintEmptyDesc')),
+          h('button', { type: 'button', className: 'pf-btn pf-btn-quiet', onClick: clearFilters }, h(Icon, { name: 'reset', size: 15 }), t('blueprintClear')),
+        ) : h('div', { className: 'pf-blueprints' }, filtered.map(({ blueprint, index }) => {
+          const isSaved = saved[blueprint.id] === true;
+          const shapeInfo = shape(blueprint.shape);
+          return h('article', {
+          key: blueprint.id, className: 'pf-card pf-blueprint pf-tone-' + blueprint.tone, 'aria-labelledby': 'pf-bp-' + blueprint.id,
+        },
+          h('div', { className: 'pf-bp-top' },
+            h('span', { className: 'pf-bp-icon' }, h(Icon, { name: blueprint.icon, size: 22 })),
+            h('div', { className: 'pf-bp-tools' },
+              h('span', { className: 'pf-bp-shape' }, h(Icon, { name: shapeInfo.icon, size: 12 }), pick(shapeInfo.name, lang)),
+              h('span', { className: 'pf-bp-tag' }, blueprint.tag),
+              h('button', {
+                type: 'button', className: 'pf-bp-fav', 'aria-pressed': isSaved,
+                'aria-label': t(isSaved ? 'blueprintFavRemove' : 'blueprintFavAdd'),
+                title: t(isSaved ? 'blueprintFavRemove' : 'blueprintFavAdd'),
+                onClick: () => onToggleFavorite(blueprint.id),
+              }, h(Icon, { name: 'star', size: 16, filled: isSaved })),
+            ),
+          ),
+          h('h4', { className: 'pf-bp-title', id: 'pf-bp-' + blueprint.id }, pick(blueprint.title, lang)),
+          h('p', { className: 'pf-bp-lead' }, pick(blueprint.lead, lang)),
+          h('div', { className: 'pf-bp-meta' },
+            h('span', { className: 'pf-chip' }, t('blueprintComplexity') + ' · ' + pick(blueprint.complexity, lang)),
+            h('span', { className: 'pf-chip pf-chip-index' }, '0' + (index + 1) + ' / 04'),
+          ),
+          h('p', { className: 'pf-bp-sublabel' }, t('blueprintSteps')),
+          h('ol', { className: 'pf-bp-steps' }, pick(blueprint.steps, lang).map((step, stepIndex) => h('li', { key: stepIndex, className: 'pf-bp-step' },
+            h('span', { className: 'pf-step-num', 'aria-hidden': 'true' }, stepIndex + 1),
+            h('span', null, step),
+          ))),
+          h('div', { className: 'pf-bp-question' },
+            h('span', null, t('blueprintQuestion')),
+            pick(blueprint.question, lang),
+          ),
+          h('p', { className: 'pf-bp-sublabel' }, t('blueprintFiles')),
+          h('div', { className: 'pf-bp-files' }, blueprint.files.map((file) => h('code', { key: file, className: 'pf-file' }, file))),
+          h('button', { type: 'button', className: 'pf-bp-use', onClick: () => useBlueprint(blueprint) },
+            h('span', null, t('blueprintUse')),
+            h(Icon, { name: 'arrow', size: 16, strokeWidth: 2 }),
+          ),
+          );
+        })),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 8. Delivery checklist view
+    // ────────────────────────────────────────────────────────────────────────
+
+    function Checklist({ t, lang, state, toggleCheck, resetChecks, onToggleGroup, notify, notice }) {
+      const checks = state.checks || EMPTY_CHECKS;
+      const done = CHECK_IDS.reduce((count, id) => count + (checks[id] === true ? 1 : 0), 0);
+      const percent = Math.round((done / CHECK_TOTAL) * 100);
+      const statusLevel = done === 0 ? 0 : done < 5 ? 1 : done < CHECK_TOTAL - 2 ? 2 : done < CHECK_TOTAL ? 3 : 4;
+      const [resetArmed, setResetArmed] = React.useState(false);
+      React.useEffect(() => {
+        if (!resetArmed) return undefined;
+        const timer = window.setTimeout(() => setResetArmed(false), 4500);
+        return () => window.clearTimeout(timer);
+      }, [resetArmed]);
+      const handleReset = () => {
+        if (done === 0) return;
+        if (!resetArmed) {
+          setResetArmed(true);
+          notify('auditResetArmedNotice');
+          return;
+        }
+        setResetArmed(false);
+        resetChecks();
+        notify('auditResetDone');
+      };
+      const handleCopy = async () => {
+        const ok = await copyText(buildAuditReport(state, lang));
+        notify(ok ? 'noticeReportCopied' : 'noticeReportFailed');
+      };
+      const handleExport = () => {
+        const ok = downloadText(buildAuditReport(state, lang), reportFilename());
+        notify(ok ? 'noticeReportExported' : 'noticeReportFailed');
+      };
+      return h('div', { className: 'pf-panel pf-audit', role: 'tabpanel', id: 'pf-panel-audit', 'aria-labelledby': 'pf-tab-audit' },
+        h('aside', { className: 'pf-card pf-audit-aside' },
+          h('p', { className: 'pf-eyebrow' }, t('auditEyebrow')),
+          h('h3', { className: 'pf-h3' }, t('auditTitle')),
+          h('p', { className: 'pf-lead' }, t('auditLead')),
+          h('div', { className: 'pf-ring-wrap' },
+            h('div', {
+              className: 'pf-ring', role: 'progressbar', 'aria-label': t('readyLabel'), 'aria-valuemin': 0, 'aria-valuemax': CHECK_TOTAL, 'aria-valuenow': done,
+              style: { '--pf-deg': (done / CHECK_TOTAL) * 360 + 'deg' },
+            },
+              h('div', { className: 'pf-ring-inner' },
+                h('span', { className: 'pf-ring-num' }, String(done).padStart(2, '0')),
+                h('span', { className: 'pf-ring-total' }, '/ ' + CHECK_TOTAL),
+              ),
+            ),
+            h('div', { className: 'pf-audit-caption' },
+              h('span', { className: 'pf-audit-progress' }, done + ' / ' + CHECK_TOTAL + ' ' + t('auditUnitDone')),
+              h('span', { className: 'pf-audit-percent' }, percent + '%'),
+            ),
+          ),
+          h('div', { className: 'pf-audit-state', 'data-level': statusLevel },
+            h('span', { className: 'pf-status-orb', 'aria-hidden': 'true' }, h(Icon, { name: statusLevel === 4 ? 'check' : 'bolt', size: 15, strokeWidth: 2 })),
+            h('div', null,
+              h('strong', { className: 'pf-status-title' }, t('auditStatusTitle' + statusLevel)),
+              h('p', { className: 'pf-status-desc' }, t('auditStatus' + statusLevel)),
+            ),
+          ),
+          h('div', { className: 'pf-audit-actions' },
+            h('span', { className: 'pf-savepill', 'data-ok': state.storageOk !== false },
+              h(Icon, { name: state.storageOk === false ? 'alert' : 'shield', size: 11 }),
+              t(state.storageOk === false ? 'notSavedLabel' : 'auditSaved'),
+            ),
+            h('button', { type: 'button', className: 'pf-btn-quiet pf-btn-quiet-danger', 'data-armed': resetArmed, onClick: handleReset, disabled: done === 0 },
+              h(Icon, { name: resetArmed ? 'alert' : 'trash', size: 13, strokeWidth: 1.8 }), t(resetArmed ? 'auditResetConfirm' : 'auditReset'),
+            ),
+          ),
+          h('div', { className: 'pf-report-block' },
+            h('div', { className: 'pf-report-head' },
+              h('span', { className: 'pf-report-icon' }, h(Icon, { name: 'file', size: 17 })),
+              h('div', null,
+                h('strong', null, t('auditReport')),
+                h('span', null, done + ' / ' + CHECK_TOTAL + ' · ' + percent + '%'),
+              ),
+            ),
+            h('div', { className: 'pf-report-actions' },
+              h('button', { type: 'button', className: 'pf-btn pf-btn-primary pf-report-main', onClick: handleExport },
+                h(Icon, { name: 'download', size: 15, strokeWidth: 2 }), t('auditReport'),
+              ),
+              h('button', { type: 'button', className: 'pf-btn pf-btn-quiet pf-report-copy', onClick: handleCopy },
+                h(Icon, { name: 'copy', size: 15 }), t('auditCopy'),
+              ),
+            ),
+          ),
+          notice ? h('div', {
+            className: 'pf-notice pf-audit-notice', role: 'status', 'aria-live': 'polite',
+            'data-tone': notice === 'noticeReportFailed' ? 'warn' : 'info',
+          }, h(Icon, { name: notice === 'noticeReportFailed' ? 'alert' : 'spark', size: 13 }), h('span', null, t(notice))) : null,
+        ),
+        h('div', { className: 'pf-checklist' }, AUDIT.map((group) => {
+          const groupDone = group.items.reduce((count, item) => count + (checks[item.id] === true ? 1 : 0), 0);
+          const groupIds = group.items.map((item) => item.id);
+          const groupPercent = Math.round((groupDone / group.items.length) * 100);
+          const complete = groupDone === group.items.length;
+          return h('section', {
+            key: group.id, className: 'pf-card pf-group pf-tone-' + group.tone, 'data-complete': complete, 'aria-labelledby': 'pf-group-' + group.id,
+          },
+            h('div', { className: 'pf-group-head' },
+              h('span', { className: 'pf-group-icon' }, h(Icon, { name: group.icon, size: 18 })),
+              h('div', { className: 'pf-group-titlewrap' },
+                h('h4', { className: 'pf-group-title', id: 'pf-group-' + group.id }, pick(group.title, lang)),
+                h('p', { className: 'pf-group-desc' }, pick(group.desc, lang)),
+              ),
+              h('div', { className: 'pf-group-side' },
+                h('span', { className: 'pf-group-count', 'aria-label': groupDone + ' / ' + group.items.length + ' ' + t('auditGroupDone') }, groupDone + '/' + group.items.length),
+                h('div', { className: 'pf-group-actions' },
+                  h('button', {
+                    type: 'button', className: 'pf-mini-action', disabled: complete, onClick: () => onToggleGroup(groupIds, true),
+                  }, h(Icon, { name: 'check', size: 12, strokeWidth: 2.2 }), t('auditGroupAll')),
+                  h('button', {
+                    type: 'button', className: 'pf-mini-action', disabled: groupDone === 0, onClick: () => onToggleGroup(groupIds, false),
+                  }, h(Icon, { name: 'x', size: 12, strokeWidth: 2 }), t('auditGroupClear')),
+                ),
+              ),
+            ),
+            h('div', { className: 'pf-group-progress', 'aria-hidden': 'true' }, h('span', { style: { width: groupPercent + '%' } })),
+            h('div', { className: 'pf-check-list' }, group.items.map((item) => {
+              const checked = checks[item.id] === true;
+              return h('button', {
+                key: item.id, type: 'button', role: 'checkbox', 'aria-checked': checked, className: 'pf-check',
+                onClick: () => toggleCheck(item.id),
+              },
+                h('span', { className: 'pf-checkbox', 'aria-hidden': 'true' }, checked ? h(Icon, { name: 'check', size: 12, strokeWidth: 2.8 }) : null),
+                h('span', { className: 'pf-check-copy' },
+                  h('span', { className: 'pf-check-title' }, pick(item.title, lang)),
+                  h('span', { className: 'pf-check-hint' }, pick(item.hint, lang)),
+                ),
+              );
+            })),
+          );
+        })),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 9. Root panel: tabs, persistence, notices
+    // ────────────────────────────────────────────────────────────────────────
+
+    const TABS = [
+      { id: 'composer', icon: 'spark', label: 'tabCompose' },
+      { id: 'blueprints', icon: 'book', label: 'tabBlueprints', badge: '04' },
+      { id: 'audit', icon: 'shield', label: 'tabAudit' },
+    ];
+
+    function ForgePanel({ t }) {
+      const initial = useMemo(() => {
+        const loaded = loadState();
+        return { ...loaded.state, storageOk: loaded.storageOk };
+      }, []);
+      const [state, setState] = useState(initial);
+      const [notice, setNotice] = useState('');
+      const [reportNotice, setReportNotice] = useState('');
+      const lang = t('lang') === 'en' ? 'en' : 'zh';
+      const storageOk = state.storageOk !== false;
+
+      useEffect(() => {
+        const ok = persistState({ ...state, storageOk: true });
+        if (ok !== storageOk) setState((previous) => ({ ...previous, storageOk: ok }));
+      }, [state.brief, state.shape, state.cua, state.constraints, state.checks, state.favorites, state.tab]);
+
+      const update = (patch) => {
+        setState((previous) => ({ ...previous, ...patch, storageOk: previous.storageOk }));
+        setNotice('');
+      };
+      const resetComposer = () => {
+        setState((previous) => ({ ...previous, brief: '', shape: DEFAULT_STATE.shape, cua: DEFAULT_STATE.cua, constraints: '', storageOk: previous.storageOk }));
+      };
+      const toggleCheck = (id) => {
+        setState((previous) => {
+          const next = { ...(previous.checks || {}) };
+          if (next[id] === true) delete next[id]; else next[id] = true;
+          return { ...previous, checks: next, storageOk: previous.storageOk };
+        });
+      };
+      const resetChecks = () => setState((previous) => ({ ...previous, checks: {}, storageOk: previous.storageOk }));
+      const toggleGroup = (ids, value) => {
+        setState((previous) => {
+          const next = { ...(previous.checks || {}) };
+          for (const id of ids) {
+            if (value) next[id] = true; else delete next[id];
+          }
+          return { ...previous, checks: next, storageOk: previous.storageOk };
+        });
+        setReportNotice('');
+      };
+      const toggleFavorite = (id) => {
+        setState((previous) => {
+          const next = { ...(previous.favorites || {}) };
+          if (next[id] === true) delete next[id]; else next[id] = true;
+          return { ...previous, favorites: next, storageOk: previous.storageOk };
+        });
+      };
+      const selectTab = (tab) => {
+        setState((previous) => ({ ...previous, tab, storageOk: previous.storageOk }));
+        setNotice('');
+        setReportNotice('');
+      };
+      const useBlueprint = (blueprint) => {
+        setState((previous) => ({
+          ...previous,
+          tab: 'composer',
+          brief: pick(blueprint.brief, lang),
+          shape: blueprint.shape,
+          cua: blueprint.cua,
+          constraints: pick(blueprint.constraints, lang),
+          storageOk: previous.storageOk,
+        }));
+        setNotice('blueprint');
+        window.setTimeout(() => {
+          const input = document.getElementById('pf-brief');
+          if (input && typeof input.focus === 'function') input.focus();
+        }, 0);
+      };
+
+      const onTabKeyDown = (event, index) => {
+        const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        let next = index;
+        if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = TABS.length - 1;
+        selectTab(TABS[next].id);
+        const target = document.getElementById('pf-tab-' + TABS[next].id);
+        if (target && typeof target.focus === 'function') target.focus();
+      };
+
+      const checkedCount = CHECK_IDS.reduce((count, id) => count + (state.checks && state.checks[id] === true ? 1 : 0), 0);
+
+      return h('section', { className: 'pf-shell', 'aria-label': t('heroKicker') },
+        h('style', null, CSS),
+        h('div', { className: 'pf-hero' },
+          h('div', { className: 'pf-hero-copy' },
+            h('div', { className: 'pf-kicker-row' },
+              h('span', { className: 'pf-kicker' }, h('span', { className: 'pf-kicker-mark', 'aria-hidden': 'true' }, h(Icon, { name: 'spark', size: 12, strokeWidth: 2 })), t('heroKicker')),
+              h('span', { className: 'pf-kicker-sep', 'aria-hidden': 'true' }),
+              h('span', { className: 'pf-kicker-sub' }, 'PRESET BUNDLE · v' + FORGE_VERSION),
+            ),
+            h('h2', { className: 'pf-hero-title' },
+              t('heroHeadA'), h('br', null),
+              h('span', { className: 'pf-accent' }, t('heroHeadAccent')), t('heroHeadB'),
+            ),
+            h('p', { className: 'pf-hero-lead' }, t('heroLead')),
+            h('div', { className: 'pf-pills' },
+              h('span', { className: 'pf-pill' }, h(Icon, { name: 'shield', size: 12 }), t('pillLocal')),
+              h('span', { className: 'pf-pill' }, h(Icon, { name: 'book', size: 12 }), t('pillBilingual')),
+              h('span', { className: 'pf-pill' }, h(Icon, { name: 'palette', size: 12 }), t('pillTheme')),
+            ),
+          ),
+          h(Emblem, null),
+        ),
+
+        h('div', { className: 'pf-route', role: 'group', 'aria-label': t('routeLabel') },
+          [
+            ['spark', 'routeIdea', '01'],
+            ['file', 'routeBrief', '02'],
+            ['monitor', 'routeProof', '03'],
+            ['shield', 'routeShip', '04'],
+          ].map(([icon, key, number], index) => h('div', { key, className: 'pf-route-step' },
+            h('span', { className: 'pf-route-node' }, h(Icon, { name: icon, size: 15 })),
+            h('span', { className: 'pf-route-copy' }, h('em', null, number), h('strong', null, t(key))),
+            index < 3 ? h('span', { className: 'pf-route-link', 'aria-hidden': 'true' }, h('i', null), h(Icon, { name: 'arrow', size: 13 })) : null,
+          )),
+        ),
+
+        h('div', { className: 'pf-tabbar' },
+          h('div', { className: 'pf-tabs', role: 'tablist', 'aria-label': t('tabsAria') }, TABS.map((tab, index) => {
+            const selected = state.tab === tab.id;
+            return h('button', {
+              key: tab.id, type: 'button', id: 'pf-tab-' + tab.id, role: 'tab', className: 'pf-tab',
+              'aria-selected': selected, 'aria-controls': 'pf-panel-' + (tab.id === 'composer' ? 'compose' : tab.id),
+              tabIndex: selected ? 0 : -1, onClick: () => selectTab(tab.id), onKeyDown: (event) => onTabKeyDown(event, index),
+            },
+              h('span', { className: 'pf-tab-icon' }, h(Icon, { name: tab.icon, size: 15 })),
+              h('span', null, t(tab.label)),
+              tab.id === 'blueprints' ? h('span', { className: 'pf-tab-count' }, '04') : null,
+              tab.id === 'audit' ? h('span', { className: 'pf-tab-count', 'data-nonzero': checkedCount > 0 }, checkedCount + '/' + CHECK_TOTAL) : null,
+            );
+          })),
+          h('span', { className: 'pf-tab-note', 'aria-hidden': 'true' }, h('span', { className: 'pf-live-dot' }), 'FORGE / LOCAL STUDIO'),
+        ),
+
+        h('div', { className: 'pf-view', key: state.tab },
+          state.tab === 'composer' ? h(Composer, { t, lang, state, update, resetComposer, notice, setNotice })
+            : state.tab === 'blueprints' ? h(Blueprints, { t, lang, useBlueprint, favorites: state.favorites, onToggleFavorite: toggleFavorite })
+              : h(Checklist, { t, lang, state, toggleCheck, resetChecks, onToggleGroup: toggleGroup, notify: setReportNotice, notice: reportNotice }),
+        ),
+
+        h('footer', { className: 'pf-footer' },
+          h('span', { className: 'pf-footer-brand' }, h(Icon, { name: 'spark', size: 11, strokeWidth: 2 }), 'DSH PLUGIN FORGE · v' + FORGE_VERSION),
+          h('span', null, t('footerRight')),
+        ),
+      );
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 10. Scoped styles. Surfaces and controls inherit DSH theme tokens;
+    //     fixed colours are reserved for illustration and accent decoration.
+    // ────────────────────────────────────────────────────────────────────────
+
+    const CSS = `
+.pf-shell{--pf-ink:var(--dsw-alias-label-primary,#eef1fb);--pf-muted:var(--dsw-alias-label-secondary,#9aa6bc);--pf-bg:var(--dsw-alias-bg-base,#11131b);--pf-panel:var(--dsw-alias-bg-layer-1,#1a1d29);--pf-panel2:var(--dsw-alias-bg-layer-2,#212538);--pf-border:var(--dsw-alias-border-l2,rgba(255,255,255,.15));--pf-border-soft:var(--dsw-alias-border-l1,rgba(255,255,255,.085));--pf-focus:var(--dsw-alias-link,#9bb4ff);--pf-violet:color-mix(in srgb,#7c6cff 64%,var(--pf-ink));--pf-cyan:color-mix(in srgb,#16b9df 62%,var(--pf-ink));--pf-pink:color-mix(in srgb,#f060aa 60%,var(--pf-ink));--pf-amber:color-mix(in srgb,#f29d38 62%,var(--pf-ink));--pf-shadow:0 28px 70px -38px color-mix(in srgb,var(--pf-violet) 46%,transparent);position:relative;color:var(--pf-ink);font-family:inherit;font-size:14px;line-height:1.55;padding:10px;border:1px solid var(--pf-border-soft);border-radius:26px;background:var(--pf-bg);box-shadow:var(--pf-shadow);overflow:hidden;isolation:isolate;-webkit-font-smoothing:antialiased;text-align:left;}
+.pf-shell *,.pf-shell *::before,.pf-shell *::after{box-sizing:border-box;}
+.pf-shell h2,.pf-shell h3,.pf-shell h4,.pf-shell p,.pf-shell ol,.pf-shell ul{margin:0;padding:0;}
+.pf-shell button,.pf-shell textarea{font-family:inherit;}
+.pf-shell button{-webkit-tap-highlight-color:transparent;}
+.pf-shell button:focus-visible,.pf-shell textarea:focus-visible,.pf-shell .pf-prompt:focus-visible{outline:2px solid var(--pf-focus);outline-offset:2px;}
+.pf-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 226px;align-items:center;gap:12px;min-height:244px;padding:29px 31px 28px;border:1px solid var(--pf-border-soft);border-radius:19px;overflow:hidden;background:radial-gradient(120% 160% at 100% 0%,color-mix(in srgb,var(--pf-cyan) 18%,transparent),transparent 52%),radial-gradient(95% 140% at 78% 110%,color-mix(in srgb,var(--pf-pink) 15%,transparent),transparent 56%),linear-gradient(132deg,color-mix(in srgb,var(--pf-violet) 27%,var(--pf-panel)) 0%,var(--pf-panel) 49%,color-mix(in srgb,var(--pf-cyan) 12%,var(--pf-panel)) 100%);}
+.pf-hero::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(color-mix(in srgb,var(--pf-ink) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--pf-ink) 5%,transparent) 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(100deg,transparent 18%,#000 100%);opacity:.62;}
+.pf-hero::after{content:"";position:absolute;width:340px;height:340px;right:-120px;top:-200px;border-radius:50%;border:1px solid color-mix(in srgb,var(--pf-cyan) 24%,transparent);pointer-events:none;box-shadow:0 0 0 38px color-mix(in srgb,var(--pf-violet) 5%,transparent),0 0 0 78px color-mix(in srgb,var(--pf-violet) 3%,transparent);}
+.pf-hero-copy{position:relative;z-index:1;min-width:0;animation:pf-rise .5s cubic-bezier(.2,.7,.2,1) both;}
+.pf-kicker-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px;}
+.pf-kicker{display:inline-flex;align-items:center;gap:6px;font:650 10.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.17em;color:var(--pf-ink);text-transform:uppercase;}
+.pf-kicker-mark{display:inline-grid;place-items:center;color:var(--pf-cyan);}
+.pf-kicker-sep{width:1px;height:11px;background:var(--pf-border);}
+.pf-kicker-sub{font:550 10px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;color:var(--pf-muted);}
+.pf-hero-title{margin:15px 0 11px !important;font-size:clamp(27px,3.25vw,39px);font-weight:760;line-height:1.24;letter-spacing:-.025em;text-wrap:balance;color:var(--pf-ink);}
+.pf-accent{background:linear-gradient(102deg,var(--pf-cyan) 0%,var(--pf-violet) 48%,var(--pf-pink) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.pf-hero-lead{max-width:640px;margin:0 0 17px !important;font-size:13.5px;line-height:1.78;color:color-mix(in srgb,var(--pf-ink) 78%,var(--pf-muted));}
+.pf-pills{display:flex;flex-wrap:wrap;gap:7px;}
+.pf-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-panel) 56%,transparent);color:var(--pf-muted);font-size:11px;line-height:1.4;font-weight:520;backdrop-filter:blur(6px);}
+.pf-pill svg{color:var(--pf-cyan);flex:none;}
+.pf-hero-art{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%;height:204px;animation:pf-rise .6s .06s cubic-bezier(.2,.7,.2,1) both;}
+.pf-hero-art::before{content:"";position:absolute;width:154px;height:154px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--pf-violet) 48%,transparent),transparent 70%);filter:blur(7px);animation:pf-breathe 6s ease-in-out infinite;pointer-events:none;}
+.pf-emblem{position:relative;width:230px;height:210px;max-width:100%;overflow:visible;filter:drop-shadow(0 22px 22px rgba(5,8,24,.34)) drop-shadow(0 0 18px color-mix(in srgb,var(--pf-violet) 32%,transparent));}
+.pf-orbit{transform-box:view-box;transform-origin:120px 110px;}
+.pf-orbit-back{animation:pf-spin 34s linear infinite;}
+.pf-orbit-mid{animation:pf-spin-rev 27s linear infinite;}
+.pf-core{transform-box:fill-box;transform-origin:center;animation:pf-float 6.4s ease-in-out infinite;}
+.pf-spark-main{transform-box:fill-box;transform-origin:center;animation:pf-twinkle 3.8s ease-in-out infinite;}
+.pf-tabbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 7px 13px;}
+.pf-tabs{display:inline-flex;align-items:center;gap:3px;padding:5px;border:1px solid var(--pf-border-soft);border-radius:16px;background:var(--pf-panel);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 4%,transparent);}
+.pf-tab{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 14px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--pf-muted);font-size:12.5px;font-weight:620;line-height:1.3;white-space:nowrap;cursor:pointer;transition:color .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;}
+.pf-tab:hover{color:var(--pf-ink);background:color-mix(in srgb,var(--pf-ink) 5%,transparent);}
+.pf-tab:active{transform:scale(.985);}
+.pf-tab[aria-selected="true"]{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-violet) 36%,var(--pf-border-soft));background:linear-gradient(135deg,color-mix(in srgb,var(--pf-violet) 18%,var(--pf-panel2)),color-mix(in srgb,var(--pf-cyan) 7%,var(--pf-panel2)));box-shadow:0 8px 20px -14px color-mix(in srgb,var(--pf-violet) 66%,transparent),inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 9%,transparent);}
+.pf-tab-icon{display:inline-flex;color:color-mix(in srgb,var(--pf-muted) 92%,var(--pf-ink));transition:color .18s ease,transform .25s ease;}
+.pf-tab[aria-selected="true"] .pf-tab-icon{color:var(--pf-cyan);transform:translateY(-1px);}
+.pf-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 4%,transparent);color:var(--pf-muted);font:600 9.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;}
+.pf-tab[aria-selected="true"] .pf-tab-count{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-cyan) 25%,transparent);background:color-mix(in srgb,var(--pf-cyan) 9%,transparent);}
+.pf-tab-count[data-nonzero="true"]{color:var(--pf-cyan);border-color:color-mix(in srgb,var(--pf-cyan) 30%,transparent);}
+.pf-tab-note{display:inline-flex;align-items:center;gap:7px;padding-right:5px;color:var(--pf-muted);font:550 9.5px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.11em;white-space:nowrap;}
+.pf-live-dot{width:5px;height:5px;border-radius:50%;background:var(--pf-cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-cyan) 15%,transparent);}
+.pf-view{min-height:380px;}
+.pf-panel{animation:pf-fade .28s ease both;}
+.pf-card{position:relative;background:var(--pf-panel);border:1px solid var(--pf-border-soft);border-radius:18px;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 4%,transparent);}
+.pf-form{padding:24px 24px 25px;min-width:0;}
+.pf-eyebrow{margin:0 !important;color:var(--pf-muted);font:600 9.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.13em;text-transform:uppercase;}
+.pf-h3{margin:7px 0 7px !important;color:var(--pf-ink);font-size:21px;font-weight:700;line-height:1.35;letter-spacing:-.018em;text-wrap:balance;}
+.pf-lead{max-width:630px;margin:0 0 18px !important;color:var(--pf-muted);font-size:12.5px;line-height:1.75;}
+.pf-field{margin-top:18px;min-width:0;}
+.pf-form>.pf-field:first-of-type{margin-top:20px;}
+.pf-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px;flex-wrap:wrap;}
+.pf-label{display:inline-flex;align-items:center;gap:7px;color:var(--pf-ink);font-size:12.5px;font-weight:650;line-height:1.4;}
+.pf-step-dot{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 4px;border-radius:6px;background:color-mix(in srgb,var(--pf-violet) 13%,transparent);color:var(--pf-cyan);font:650 8.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;}
+.pf-count{color:var(--pf-muted);font:500 10px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.01em;}
+.pf-count-soft{font:inherit;font-size:10.5px;letter-spacing:0;text-align:right;}
+.pf-badge-soft{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;border:1px solid var(--pf-border-soft);background:color-mix(in srgb,var(--pf-ink) 3%,transparent);color:var(--pf-muted);font:500 9.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;}
+.pf-hint{display:block;margin:0 0 7px;color:var(--pf-muted);font-size:11px;line-height:1.6;}
+.pf-textarea{display:block;width:100%;min-height:104px;padding:11px 12px;resize:vertical;border:1px solid var(--pf-border);border-radius:12px;background:var(--pf-bg);color:var(--pf-ink);font-size:12.5px;line-height:1.72;outline:none;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;}
+.pf-textarea-small{min-height:66px;}
+.pf-textarea::placeholder{color:color-mix(in srgb,var(--pf-muted) 72%,transparent);}
+.pf-textarea:hover{border-color:color-mix(in srgb,var(--pf-ink) 22%,var(--pf-border));}
+.pf-textarea:focus{border-color:color-mix(in srgb,var(--pf-violet) 72%,var(--pf-border));box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-violet) 17%,transparent);background:color-mix(in srgb,var(--pf-violet) 3%,var(--pf-bg));}
+.pf-examples-label{margin:12px 0 6px !important;color:var(--pf-muted);font-size:10.5px;line-height:1.5;}
+.pf-examples{display:flex;flex-wrap:wrap;gap:6px;}
+.pf-example{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);color:var(--pf-muted);font-size:11px;line-height:1.5;font-weight:520;cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;}
+.pf-example svg{color:var(--pf-tone);flex:none;}
+.pf-example:hover{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-tone) 42%,var(--pf-border));background:color-mix(in srgb,var(--pf-tone) 8%,transparent);transform:translateY(-1px);}
+.pf-example:active{transform:translateY(0) scale(.985);}
+.pf-tone-cyan{--pf-tone:var(--pf-cyan);}
+.pf-tone-violet{--pf-tone:var(--pf-violet);}
+.pf-tone-amber{--pf-tone:var(--pf-amber);}
+.pf-tone-rose{--pf-tone:var(--pf-pink);}
+.pf-shapes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.pf-shape{appearance:none;position:relative;display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:66px;padding:11px 24px 11px 11px;text-align:left;border:1px solid var(--pf-border-soft);border-radius:13px;background:color-mix(in srgb,var(--pf-panel2) 48%,transparent);color:var(--pf-ink);font-size:inherit;line-height:inherit;cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease,box-shadow .18s ease;}
+.pf-shape:hover{border-color:color-mix(in srgb,var(--pf-tone) 40%,var(--pf-border-soft));transform:translateY(-1px);}
+.pf-shape:active{transform:translateY(0) scale(.992);}
+.pf-shape[aria-checked="true"]{border-color:color-mix(in srgb,var(--pf-tone) 60%,var(--pf-border));background:linear-gradient(135deg,color-mix(in srgb,var(--pf-tone) 14%,var(--pf-panel2)),color-mix(in srgb,var(--pf-violet) 7%,var(--pf-panel2)));box-shadow:0 10px 24px -20px color-mix(in srgb,var(--pf-tone) 62%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--pf-tone) 13%,transparent);}
+.pf-shape-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;border:1px solid color-mix(in srgb,var(--pf-tone) 19%,transparent);background:color-mix(in srgb,var(--pf-tone) 11%,transparent);color:var(--pf-tone);transition:background .18s ease,color .18s ease,box-shadow .18s ease;}
+.pf-shape[aria-checked="true"] .pf-shape-icon{background:var(--pf-tone);border-color:transparent;color:var(--pf-bg);box-shadow:0 5px 14px -8px color-mix(in srgb,var(--pf-tone) 80%,transparent);}
+.pf-shape-text{display:block;min-width:0;}
+.pf-shape-name{display:block;color:var(--pf-ink);font-size:12px;font-weight:650;line-height:1.4;}
+.pf-shape-desc{display:block;margin-top:2px;color:var(--pf-muted);font-size:10px;line-height:1.5;}
+.pf-shape-check{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--pf-tone);color:var(--pf-bg);box-shadow:0 3px 8px -3px color-mix(in srgb,var(--pf-tone) 70%,transparent);}
+.pf-switch-card{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:19px;padding:12px 13px;border:1px solid var(--pf-border-soft);border-radius:13px;background:linear-gradient(135deg,color-mix(in srgb,var(--pf-violet) 7%,transparent),color-mix(in srgb,var(--pf-cyan) 4%,transparent));}
+.pf-switch-copy{display:flex;align-items:flex-start;gap:9px;min-width:0;}
+.pf-switch-icon{display:grid;place-items:center;flex:none;width:29px;height:29px;border-radius:9px;border:1px solid color-mix(in srgb,var(--pf-cyan) 16%,transparent);background:color-mix(in srgb,var(--pf-cyan) 7%,transparent);color:var(--pf-cyan);}
+.pf-switch-title{display:block;margin-bottom:2px;color:var(--pf-ink);font-size:12px;font-weight:650;line-height:1.45;}
+.pf-switch-desc{display:block;color:var(--pf-muted);font-size:10.5px;line-height:1.6;}
+.pf-switch{appearance:none;position:relative;flex:none;width:40px;height:23px;padding:0;border:1px solid var(--pf-border);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 9%,var(--pf-panel));cursor:pointer;transition:background .2s ease,border-color .2s ease,box-shadow .2s ease;}
+.pf-switch::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--pf-muted);box-shadow:0 2px 5px rgba(0,0,0,.28);transition:transform .2s cubic-bezier(.2,.8,.2,1),background .2s ease;}
+.pf-switch[aria-checked="true"]{border-color:transparent;background:linear-gradient(100deg,var(--pf-violet),var(--pf-cyan));box-shadow:0 4px 14px -7px color-mix(in srgb,var(--pf-violet) 75%,transparent);}
+.pf-switch[aria-checked="true"]::after{transform:translateX(17px);background:#fff;}
+.pf-preview{position:sticky;top:16px;align-self:start;overflow:hidden;min-width:0;}
+.pf-preview-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:17px 18px 13px;border-bottom:1px solid var(--pf-border-soft);background:linear-gradient(135deg,color-mix(in srgb,var(--pf-violet) 11%,transparent),transparent 58%);}
+.pf-preview-title{margin:5px 0 0 !important;color:var(--pf-ink);font-size:16px;font-weight:700;line-height:1.35;letter-spacing:-.012em;}
+.pf-savepill{display:inline-flex;align-items:center;gap:5px;flex:none;max-width:190px;padding:4px 8px;border:1px solid color-mix(in srgb,var(--pf-cyan) 20%,transparent);border-radius:999px;background:color-mix(in srgb,var(--pf-cyan) 6%,transparent);color:var(--pf-muted);font-size:9.5px;line-height:1.45;white-space:nowrap;}
+.pf-savepill svg{color:var(--pf-cyan);flex:none;}
+.pf-savepill[data-ok="false"]{border-color:color-mix(in srgb,var(--pf-amber) 32%,transparent);background:color-mix(in srgb,var(--pf-amber) 8%,transparent);white-space:normal;}
+.pf-savepill[data-ok="false"] svg{color:var(--pf-amber);}
+.pf-readiness{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:12px 18px 7px;color:var(--pf-muted);font-size:10.5px;line-height:1.5;}
+.pf-ready-label{letter-spacing:.04em;text-transform:uppercase;font-weight:600;font-size:9.5px;}
+.pf-ready-value{color:var(--pf-muted);}
+.pf-ready-value strong{color:var(--pf-ink);font:650 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-meter{height:4px;margin:0 18px 12px;border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 8%,transparent);overflow:hidden;}
+.pf-meter-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pf-cyan),var(--pf-violet) 60%,var(--pf-pink));transition:width .32s cubic-bezier(.2,.7,.2,1);}
+.pf-prompt{max-height:410px;margin:0 12px;padding:14px 14px 18px;overflow:auto;border:1px solid var(--pf-border-soft);border-radius:12px;background:var(--pf-bg);color:color-mix(in srgb,var(--pf-ink) 88%,var(--pf-muted));font:500 11.5px/1.8 ui-monospace,SFMono-Regular,Consolas,"Microsoft YaHei UI",monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--pf-ink) 18%,transparent) transparent;}
+.pf-prompt::-webkit-scrollbar{width:7px;}
+.pf-prompt::-webkit-scrollbar-thumb{border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 16%,transparent);}
+.pf-prompt::-webkit-scrollbar-track{background:transparent;}
+.pf-line{min-height:1.05em;}
+.pf-line-h1{font-size:13px;font-weight:750;letter-spacing:-.01em;line-height:1.7;background:linear-gradient(90deg,var(--pf-cyan),var(--pf-violet) 70%);-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content;max-width:100%;}
+.pf-line-h2{margin-top:7px;color:var(--pf-ink);font-weight:700;font-size:11.5px;}
+.pf-line-quote{color:var(--pf-muted);font-style:italic;}
+.pf-line-check{color:var(--pf-ink);}
+.pf-line-li{color:color-mix(in srgb,var(--pf-ink) 88%,var(--pf-muted));}
+.pf-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 16px 8px;}
+.pf-btn-primary,.pf-btn-ghost,.pf-btn-quiet{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;padding:7px 11px;border-radius:10px;font-size:11.5px;font-weight:650;line-height:1.3;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease,color .16s ease,opacity .16s ease;}
+.pf-btn-primary{padding:8px 13px;border:1px solid rgba(255,255,255,.28);background:linear-gradient(120deg,#8be9ff 0%,#a99cff 55%,#ffacd8 100%);color:#0b1020;box-shadow:0 12px 24px -16px rgba(124,108,255,.8);}
+.pf-btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 28px -15px color-mix(in srgb,var(--pf-violet) 86%,transparent);opacity:.94;}
+.pf-btn-primary:active{transform:translateY(0) scale(.985);}
+.pf-btn-ghost{border:1px solid var(--pf-border);background:color-mix(in srgb,var(--pf-ink) 3%,transparent);color:var(--pf-ink);}
+.pf-btn-ghost:hover{border-color:color-mix(in srgb,var(--pf-cyan) 46%,var(--pf-border));background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);transform:translateY(-1px);}
+.pf-btn-ghost:active{transform:translateY(0) scale(.985);}
+.pf-btn-quiet{padding:7px 9px;border:1px solid transparent;background:transparent;color:var(--pf-muted);}
+.pf-btn-quiet:hover:not(:disabled){color:var(--pf-ink);background:color-mix(in srgb,var(--pf-ink) 5%,transparent);}
+.pf-btn-quiet:disabled{opacity:.38;cursor:not-allowed;}
+.pf-btn-quiet-danger:hover:not(:disabled){color:var(--pf-pink);background:color-mix(in srgb,var(--pf-pink) 8%,transparent);}
+.pf-copy-hint{display:block;padding:0 18px 12px;color:var(--pf-muted);font-size:10px;line-height:1.6;}
+.pf-notice{display:flex;align-items:flex-start;gap:7px;margin:0 14px 15px;padding:9px 11px;border:1px solid color-mix(in srgb,var(--pf-cyan) 24%,transparent);border-radius:10px;background:color-mix(in srgb,var(--pf-cyan) 7%,transparent);color:color-mix(in srgb,var(--pf-ink) 86%,var(--pf-muted));font-size:11px;line-height:1.6;animation:pf-fade .2s ease both;}
+.pf-notice svg{flex:none;margin-top:3px;color:var(--pf-cyan);}
+.pf-notice[data-tone="warn"]{border-color:color-mix(in srgb,var(--pf-amber) 32%,transparent);background:color-mix(in srgb,var(--pf-amber) 8%,transparent);}
+.pf-notice[data-tone="warn"] svg{color:var(--pf-amber);}
+.pf-clip{position:absolute !important;left:-10px;bottom:-10px;width:1px !important;height:1px !important;opacity:0;pointer-events:none;}
+.pf-library-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:8px 8px 17px;}
+.pf-library-head .pf-h3{font-size:23px;margin:7px 0 6px !important;}
+.pf-library-head .pf-lead{margin-bottom:0 !important;}
+.pf-library-mark{display:inline-flex;align-items:center;gap:7px;flex:none;padding:6px 9px;border:1px solid var(--pf-border-soft);border-radius:9px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);color:var(--pf-muted);font:550 9px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;white-space:nowrap;}
+.pf-library-mark svg{color:var(--pf-violet);}
+.pf-blueprints{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;}
+.pf-blueprint{display:flex;flex-direction:column;min-width:0;min-height:442px;padding:21px 21px 19px;overflow:hidden;border-radius:18px;background:var(--pf-panel);}
+.pf-blueprint::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--pf-tone),transparent 82%);opacity:.9;}
+.pf-blueprint::after{content:"";position:absolute;right:-78px;top:-86px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--pf-tone) 14%,transparent),transparent 70%);pointer-events:none;}
+.pf-bp-top{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px;}
+.pf-bp-icon{display:grid;place-items:center;flex:none;width:43px;height:43px;border:1px solid color-mix(in srgb,var(--pf-tone) 26%,transparent);border-radius:13px;background:color-mix(in srgb,var(--pf-tone) 12%,transparent);color:var(--pf-tone);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 14%,transparent);}
+.pf-bp-tag{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid color-mix(in srgb,var(--pf-tone) 20%,transparent);border-radius:999px;background:color-mix(in srgb,var(--pf-tone) 7%,transparent);color:var(--pf-tone);font:600 9px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;white-space:nowrap;}
+.pf-bp-title{position:relative;z-index:1;margin:0 0 7px !important;color:var(--pf-ink);font-size:19px;font-weight:720;line-height:1.35;letter-spacing:-.015em;}
+.pf-bp-lead{position:relative;z-index:1;min-height:42px;margin:0 0 12px !important;color:var(--pf-muted);font-size:12px;line-height:1.72;}
+.pf-bp-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:15px;}
+.pf-chip{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid var(--pf-border-soft);border-radius:6px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);color:var(--pf-muted);font-size:9.5px;line-height:1.5;white-space:nowrap;}
+.pf-chip-index{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.03em;}
+.pf-bp-sublabel{margin:0 0 6px !important;color:var(--pf-muted);font:600 9px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.11em;text-transform:uppercase;}
+.pf-bp-steps{display:grid;gap:6px;margin:0 0 13px !important;list-style:none;}
+.pf-bp-step{display:flex;align-items:flex-start;gap:8px;color:color-mix(in srgb,var(--pf-ink) 87%,var(--pf-muted));font-size:11.5px;line-height:1.65;}
+.pf-step-num{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-top:1px;border-radius:6px;background:color-mix(in srgb,var(--pf-tone) 11%,transparent);color:var(--pf-tone);font:700 9px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-bp-question{margin:0 0 13px;padding:9px 11px;border-left:2px solid color-mix(in srgb,var(--pf-tone) 76%,transparent);border-radius:0 9px 9px 0;background:color-mix(in srgb,var(--pf-tone) 6%,transparent);color:color-mix(in srgb,var(--pf-ink) 90%,var(--pf-muted));font-size:11px;line-height:1.65;}
+.pf-bp-question>span{display:block;margin-bottom:2px;color:var(--pf-tone);font:600 9px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;}
+.pf-bp-files{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:15px;}
+.pf-file{padding:3px 6px;border:1px solid var(--pf-border-soft);border-radius:5px;background:color-mix(in srgb,var(--pf-ink) 4%,transparent);color:var(--pf-muted);font:500 9.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;}
+.pf-bp-use{appearance:none;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:auto;padding:9px 11px;border:1px solid var(--pf-border);border-radius:11px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);color:var(--pf-ink);font-size:11.5px;font-weight:650;line-height:1.4;text-align:left;cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease;position:relative;z-index:1;}
+.pf-bp-use svg{flex:none;transition:transform .18s ease;}
+.pf-bp-use:hover{border-color:color-mix(in srgb,var(--pf-tone) 56%,var(--pf-border));background:color-mix(in srgb,var(--pf-tone) 9%,transparent);transform:translateY(-1px);}
+.pf-bp-use:hover svg{transform:translateX(3px);}
+.pf-bp-use:active{transform:translateY(0) scale(.993);}
+.pf-audit{display:grid;grid-template-columns:282px minmax(0,1fr);align-items:start;gap:13px;}
+.pf-audit-aside{position:sticky;top:16px;padding:22px 20px 18px;overflow:hidden;background:radial-gradient(125% 110% at 0% 0%,color-mix(in srgb,var(--pf-violet) 18%,transparent),transparent 57%),var(--pf-panel);min-width:0;}
+.pf-audit-aside .pf-h3{font-size:23px;margin:7px 0 8px !important;}
+.pf-audit-aside .pf-lead{margin-bottom:18px !important;}
+.pf-ring-wrap{display:flex;align-items:center;gap:15px;}
+.pf-ring{position:relative;display:grid;place-items:center;flex:none;width:108px;height:108px;border-radius:50%;background:conic-gradient(var(--pf-cyan) 0deg,var(--pf-violet) var(--pf-deg,0deg),color-mix(in srgb,var(--pf-ink) 8%,transparent) var(--pf-deg,0deg));box-shadow:0 10px 30px -18px color-mix(in srgb,var(--pf-violet) 76%,transparent);}
+.pf-ring::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--pf-panel);box-shadow:inset 0 0 0 1px var(--pf-border-soft);}
+.pf-ring-inner{position:relative;z-index:1;text-align:center;line-height:1;}
+.pf-ring-num{display:block;color:var(--pf-ink);font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.06em;}
+.pf-ring-total{display:block;margin-top:6px;color:var(--pf-muted);font:500 9.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;}
+.pf-audit-caption{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.pf-audit-progress{color:var(--pf-muted);font-size:10px;line-height:1.5;}
+.pf-audit-percent{color:var(--pf-ink);font:700 26px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:-.05em;}
+.pf-audit-state{display:flex;align-items:flex-start;gap:8px;margin-top:17px;padding:10px 11px;border:1px solid var(--pf-border-soft);border-radius:11px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);}
+.pf-status-orb{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:8px;background:color-mix(in srgb,var(--pf-cyan) 10%,transparent);color:var(--pf-cyan);}
+.pf-audit-state[data-level="3"] .pf-status-orb{background:color-mix(in srgb,var(--pf-amber) 12%,transparent);color:var(--pf-amber);}
+.pf-audit-state[data-level="4"] .pf-status-orb{background:color-mix(in srgb,var(--pf-cyan) 16%,transparent);color:var(--pf-cyan);}
+.pf-status-title{display:block;margin-bottom:2px;color:var(--pf-ink);font-size:11px;font-weight:650;line-height:1.45;}
+.pf-status-desc{margin:0 !important;color:var(--pf-muted);font-size:10.5px;line-height:1.65;}
+.pf-audit-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:13px;}
+.pf-audit-actions .pf-savepill{max-width:100%;white-space:normal;}
+.pf-audit-actions .pf-btn-quiet{min-height:29px;padding:5px 7px;font-size:10px;}
+.pf-checklist{display:grid;gap:11px;min-width:0;}
+.pf-group{padding:17px 17px 13px;}
+.pf-group-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;}
+.pf-group-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;border:1px solid color-mix(in srgb,var(--pf-tone) 19%,transparent);background:color-mix(in srgb,var(--pf-tone) 10%,transparent);color:var(--pf-tone);}
+.pf-group-titlewrap{min-width:0;flex:1;}
+.pf-group-title{margin:0 !important;color:var(--pf-ink);font-size:13.5px;font-weight:680;line-height:1.45;}
+.pf-group-desc{margin:2px 0 0 !important;color:var(--pf-muted);font-size:10.5px;line-height:1.6;}
+.pf-group-count{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:34px;height:21px;padding:0 6px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 3%,transparent);color:var(--pf-muted);font:600 9.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-check-list{display:grid;gap:2px;}
+.pf-check{appearance:none;display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px 8px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--pf-ink);font-size:inherit;line-height:inherit;text-align:left;cursor:pointer;transition:background .16s ease,border-color .16s ease;}
+.pf-check:hover{background:color-mix(in srgb,var(--pf-ink) 3.5%,transparent);}
+.pf-check[aria-checked="true"]{background:color-mix(in srgb,var(--pf-cyan) 5%,transparent);}
+.pf-checkbox{display:grid;place-items:center;flex:none;width:18px;height:18px;margin-top:1px;border:1.5px solid color-mix(in srgb,var(--pf-ink) 26%,transparent);border-radius:6px;color:var(--pf-bg);background:transparent;transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;}
+.pf-check:hover .pf-checkbox{border-color:var(--pf-cyan);}
+.pf-check[aria-checked="true"] .pf-checkbox{border-color:transparent;background:linear-gradient(135deg,var(--pf-cyan),var(--pf-violet));box-shadow:0 4px 12px -7px color-mix(in srgb,var(--pf-cyan) 76%,transparent);animation:pf-pop .22s ease both;}
+.pf-check-copy{display:block;min-width:0;}
+.pf-check-title{display:block;color:var(--pf-ink);font-size:12px;font-weight:580;line-height:1.6;transition:color .16s ease;}
+.pf-check[aria-checked="true"] .pf-check-title{color:color-mix(in srgb,var(--pf-ink) 72%,var(--pf-muted));}
+.pf-check-hint{display:block;margin-top:1px;color:var(--pf-muted);font-size:10.5px;line-height:1.6;}
+.pf-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;padding:13px 9px 5px;color:var(--pf-muted);font:500 9px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;}
+.pf-footer-brand{display:inline-flex;align-items:center;gap:5px;color:color-mix(in srgb,var(--pf-muted) 88%,var(--pf-ink));}
+.pf-footer-brand svg{color:var(--pf-violet);}
+@keyframes pf-spin{to{transform:rotate(360deg);}}
+@keyframes pf-spin-rev{to{transform:rotate(-360deg);}}
+@keyframes pf-float{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+@keyframes pf-breathe{0%,100%{transform:scale(.92);opacity:.72;}50%{transform:scale(1.1);opacity:1;}}
+@keyframes pf-twinkle{0%,100%{opacity:.62;transform:scale(.88) rotate(0deg);}50%{opacity:1;transform:scale(1.08) rotate(12deg);}}
+@keyframes pf-rise{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pf-fade{from{opacity:0;transform:translateY(3px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pf-pop{0%{transform:scale(.82);}65%{transform:scale(1.08);}100%{transform:scale(1);}}
+@media (prefers-color-scheme:light){
+  .pf-shell{--pf-shadow:0 26px 60px -36px rgba(62,52,140,.34);}
+  .pf-emblem{filter:drop-shadow(0 18px 22px rgba(54,42,123,.16)) drop-shadow(0 0 14px rgba(108,92,231,.16));}
+  .pf-btn-primary{box-shadow:0 12px 24px -17px rgba(59,47,130,.45);}
+}
+@media (max-width:900px){
+  .pf-hero{grid-template-columns:minmax(0,1fr) 182px;padding:25px 24px;}
+  .pf-hero-art{height:178px;}
+  .pf-emblem{width:188px;height:174px;}
+  .pf-editor{grid-template-columns:minmax(0,1fr);}
+  .pf-preview{position:static;}
+  .pf-audit{grid-template-columns:minmax(0,1fr);}
+  .pf-audit-aside{position:static;}
+  .pf-audit-aside{display:grid;grid-template-columns:minmax(0,1fr) 230px;column-gap:18px;align-items:center;}
+  .pf-audit-aside>.pf-eyebrow,.pf-audit-aside>.pf-h3,.pf-audit-aside>.pf-lead{grid-column:1;}
+  .pf-ring-wrap{grid-column:2;grid-row:1 / span 3;margin:0;justify-content:center;}
+  .pf-audit-state,.pf-audit-actions{grid-column:1 / -1;}
+}
+@media (max-width:720px){
+  .pf-hero{grid-template-columns:minmax(0,1fr) 144px;gap:4px;padding:22px 20px;min-height:222px;}
+  .pf-hero-art{height:152px;}
+  .pf-emblem{width:158px;height:148px;}
+  .pf-hero-title{font-size:28px;margin-top:12px !important;}
+  .pf-hero-lead{font-size:12.5px;}
+  .pf-blueprints{grid-template-columns:minmax(0,1fr);}
+  .pf-blueprint{min-height:0;}
+  .pf-bp-lead{min-height:0;}
+  .pf-library-mark{display:none;}
+  .pf-audit-aside{display:block;}
+  .pf-ring-wrap{justify-content:flex-start;margin:0 0 12px;}
+}
+@media (max-width:560px){
+  .pf-shell{padding:7px;border-radius:21px;}
+  .pf-hero{grid-template-columns:minmax(0,1fr);padding:21px 17px 19px;border-radius:16px;}
+  .pf-hero-art{position:absolute;right:-34px;top:-8px;width:170px;height:170px;opacity:.36;pointer-events:none;}
+  .pf-emblem{width:170px;height:158px;}
+  .pf-hero-title{font-size:26px;margin-top:13px !important;max-width:90%;}
+  .pf-hero-lead{max-width:94%;font-size:12.25px;margin-bottom:13px !important;}
+  .pf-pills{gap:5px;}
+  .pf-pill{padding:4px 8px;font-size:10px;}
+  .pf-kicker-sub{display:none;}
+  .pf-kicker-sep{display:none;}
+  .pf-tabbar{padding:11px 3px 10px;}
+  .pf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;padding:4px;border-radius:14px;}
+  .pf-tab{padding:8px 5px;font-size:11.5px;gap:5px;min-height:40px;white-space:normal;line-height:1.25;}
+  .pf-tab-icon{display:none;}
+  .pf-tab-count{display:none;}
+  .pf-tab-note{display:none;}
+  .pf-form{padding:18px 15px 19px;}
+  .pf-h3{font-size:19.5px;}
+  .pf-shapes{grid-template-columns:minmax(0,1fr);}
+  .pf-shape{padding-top:9px;padding-bottom:9px;}
+  .pf-count-soft{display:none;}
+  .pf-preview-head{padding:15px 15px 12px;flex-wrap:wrap;}
+  .pf-readiness{padding:11px 15px 7px;}
+  .pf-meter{margin:0 15px 11px;}
+  .pf-prompt{margin:0 9px;padding:12px 12px 16px;max-height:360px;}
+  .pf-actions{padding:13px 13px 7px;gap:6px;}
+  .pf-actions .pf-btn-primary{flex:1 1 100%;}
+  .pf-actions .pf-btn-ghost{flex:1 1 auto;}
+  .pf-copy-hint{padding:0 15px 11px;}
+  .pf-notice{margin:0 10px 12px;}
+  .pf-library-head{padding:7px 3px 13px;}
+  .pf-library-head .pf-h3{font-size:21px;}
+  .pf-blueprint{padding:18px 16px 16px;}
+  .pf-bp-title{font-size:18px;}
+  .pf-check{padding:8px 5px;gap:8px;}
+  .pf-audit-aside{padding:19px 16px 15px;}
+  .pf-group{padding:15px 12px 10px;}
+  .pf-group-head{gap:8px;}
+  .pf-footer{justify-content:center;text-align:center;padding-top:11px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .pf-shell *,.pf-shell *::before,.pf-shell *::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important;}
+  .pf-hero-copy,.pf-hero-art,.pf-panel{animation:none !important;}
+}
+
+/* ── Forge 2.0 · finish pass ───────────────────────────────────────────── */
+.pf-shell{background:radial-gradient(1100px 520px at 8% -6%,color-mix(in srgb,var(--pf-violet) 11%,transparent),transparent 65%),radial-gradient(900px 480px at 100% 8%,color-mix(in srgb,var(--pf-cyan) 8%,transparent),transparent 60%),var(--pf-bg);}
+.pf-hero{border-color:color-mix(in srgb,var(--pf-violet) 25%,var(--pf-border-soft));background:radial-gradient(120% 170% at 100% 0%,color-mix(in srgb,var(--pf-cyan) 23%,transparent),transparent 52%),radial-gradient(95% 140% at 78% 110%,color-mix(in srgb,var(--pf-pink) 19%,transparent),transparent 56%),radial-gradient(85% 130% at 15% 108%,color-mix(in srgb,var(--pf-violet) 22%,transparent),transparent 58%),linear-gradient(132deg,color-mix(in srgb,var(--pf-violet) 30%,var(--pf-panel)) 0%,var(--pf-panel) 48%,color-mix(in srgb,var(--pf-cyan) 14%,var(--pf-panel)) 100%);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 10%,transparent),0 34px 64px -52px color-mix(in srgb,var(--pf-violet) 72%,transparent);}
+.pf-hero::before{opacity:.72;}
+.pf-hero::after{border-color:color-mix(in srgb,var(--pf-cyan) 30%,transparent);box-shadow:0 0 0 38px color-mix(in srgb,var(--pf-violet) 6%,transparent),0 0 0 78px color-mix(in srgb,var(--pf-violet) 3.5%,transparent),0 0 70px color-mix(in srgb,var(--pf-cyan) 14%,transparent);}
+.pf-hero-title{font-weight:780;text-shadow:0 1px 0 color-mix(in srgb,#fff 5%,transparent);}
+.pf-accent{filter:drop-shadow(0 4px 16px color-mix(in srgb,var(--pf-violet) 26%,transparent));}
+.pf-hero-art::after{content:"";position:absolute;z-index:0;width:188px;height:188px;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 20%,color-mix(in srgb,var(--pf-cyan) 64%,transparent) 27%,transparent 36% 60%,color-mix(in srgb,var(--pf-pink) 58%,transparent) 68%,transparent 78%);filter:blur(11px);opacity:.46;animation:pf-halo 18s linear infinite;pointer-events:none;}
+.pf-hero-art .pf-emblem{z-index:1;}
+.pf-hero-art::before{width:168px;height:168px;background:radial-gradient(circle,color-mix(in srgb,var(--pf-violet) 54%,transparent),color-mix(in srgb,var(--pf-cyan) 16%,transparent) 48%,transparent 72%);}
+@keyframes pf-halo{to{transform:rotate(360deg);}}
+.pf-route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:12px 7px 0;}
+.pf-route-step{position:relative;display:flex;align-items:center;gap:9px;min-width:0;padding:9px 11px;border:1px solid var(--pf-border-soft);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--pf-panel2) 80%,transparent),color-mix(in srgb,var(--pf-panel) 90%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 4%,transparent);}
+.pf-route-node{display:grid;place-items:center;flex:none;width:29px;height:29px;border:1px solid color-mix(in srgb,var(--pf-cyan) 24%,transparent);border-radius:9px;background:color-mix(in srgb,var(--pf-cyan) 10%,transparent);color:var(--pf-cyan);}
+.pf-route-step:nth-child(2) .pf-route-node{border-color:color-mix(in srgb,var(--pf-violet) 26%,transparent);background:color-mix(in srgb,var(--pf-violet) 11%,transparent);color:var(--pf-violet);}
+.pf-route-step:nth-child(3) .pf-route-node{border-color:color-mix(in srgb,var(--pf-amber) 26%,transparent);background:color-mix(in srgb,var(--pf-amber) 10%,transparent);color:var(--pf-amber);}
+.pf-route-step:nth-child(4) .pf-route-node{border-color:color-mix(in srgb,var(--pf-pink) 26%,transparent);background:color-mix(in srgb,var(--pf-pink) 10%,transparent);color:var(--pf-pink);}
+.pf-route-copy{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.pf-route-copy em{color:var(--pf-muted);font:600 8px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-style:normal;letter-spacing:.13em;}
+.pf-route-copy strong{overflow:hidden;color:var(--pf-ink);font-size:11.5px;font-weight:650;line-height:1.45;text-overflow:ellipsis;white-space:nowrap;}
+.pf-route-link{position:absolute;right:-13px;top:50%;z-index:2;display:inline-flex;align-items:center;color:var(--pf-muted);opacity:.62;transform:translateY(-50%);}
+.pf-route-link i{display:none;}
+.pf-shelf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px;}
+.pf-shelf-label{flex:1 1 100%;color:var(--pf-muted);font-size:10px;line-height:1.55;}
+.pf-shelf-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.pf-shelf-chip{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 2%,transparent);color:var(--pf-muted);font-size:10.5px;font-weight:540;line-height:1.5;cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease,box-shadow .16s ease;}
+.pf-shelf-chip svg{flex:none;color:var(--pf-tone);}
+.pf-shelf-chip:hover{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-tone) 40%,var(--pf-border));background:color-mix(in srgb,var(--pf-tone) 7%,transparent);transform:translateY(-1px);}
+.pf-shelf-chip[aria-pressed="true"]{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-tone) 54%,transparent);background:color-mix(in srgb,var(--pf-tone) 13%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 9%,transparent),0 6px 14px -10px color-mix(in srgb,var(--pf-tone) 60%,transparent);}
+.pf-library-tools{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 2px;}
+.pf-search{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:42px;padding:0 11px;border:1px solid var(--pf-border);border-radius:13px;background:var(--pf-panel);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 3%,transparent);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;}
+.pf-search:focus-within{border-color:color-mix(in srgb,var(--pf-violet) 64%,var(--pf-border));background:color-mix(in srgb,var(--pf-violet) 3%,var(--pf-panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--pf-violet) 14%,transparent);}
+.pf-search>svg{flex:none;color:var(--pf-muted);}
+.pf-search input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:transparent;color:var(--pf-ink);font:inherit;font-size:12.5px;line-height:1.4;}
+.pf-search input::placeholder{color:color-mix(in srgb,var(--pf-muted) 76%,transparent);}
+.pf-search input::-webkit-search-cancel-button{display:none;}
+.pf-search-clear{appearance:none;display:grid;place-items:center;flex:none;width:25px;height:25px;border:0;border-radius:8px;background:color-mix(in srgb,var(--pf-ink) 5%,transparent);color:var(--pf-muted);cursor:pointer;}
+.pf-search-clear:hover{color:var(--pf-ink);background:color-mix(in srgb,var(--pf-ink) 9%,transparent);}
+.pf-fav-toggle{appearance:none;display:inline-flex;align-items:center;gap:6px;flex:none;height:42px;padding:0 11px;border:1px solid var(--pf-border-soft);border-radius:13px;background:var(--pf-panel);color:var(--pf-muted);font-size:11.5px;font-weight:600;line-height:1.4;white-space:nowrap;cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease;}
+.pf-fav-toggle svg{flex:none;}
+.pf-fav-toggle:hover{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-amber) 38%,var(--pf-border));transform:translateY(-1px);}
+.pf-fav-toggle[aria-pressed="true"]{color:var(--pf-amber);border-color:color-mix(in srgb,var(--pf-amber) 42%,transparent);background:color-mix(in srgb,var(--pf-amber) 9%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 8%,transparent);}
+.pf-fav-toggle .pf-count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--pf-ink) 6%,transparent);color:inherit;font:650 9px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.pf-shape-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 2px 9px;}
+.pf-shape-filter{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--pf-border-soft);border-radius:999px;background:transparent;color:var(--pf-muted);font-size:10.5px;font-weight:560;line-height:1.5;white-space:nowrap;cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,box-shadow .16s ease;}
+.pf-shape-filter svg{flex:none;color:var(--pf-tone,var(--pf-cyan));}
+.pf-shape-filter:hover{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-tone,var(--pf-violet)) 36%,var(--pf-border));}
+.pf-shape-filter[aria-pressed="true"]{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-tone,var(--pf-violet)) 48%,var(--pf-border-soft));background:color-mix(in srgb,var(--pf-tone,var(--pf-violet)) 12%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 8%,transparent);}
+.pf-library-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 12px;color:var(--pf-muted);font:500 9.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;}
+.pf-link{appearance:none;padding:2px 1px;border:0;border-bottom:1px dashed color-mix(in srgb,var(--pf-cyan) 44%,transparent);background:none;color:var(--pf-cyan);font-family:inherit;font-size:9.5px;font-weight:600;line-height:1.5;cursor:pointer;}
+.pf-link:hover{color:var(--pf-ink);border-bottom-color:var(--pf-ink);}
+.pf-bp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:42px 20px;border:1px dashed var(--pf-border);border-radius:18px;background:radial-gradient(70% 90% at 50% 0%,color-mix(in srgb,var(--pf-violet) 12%,transparent),transparent 70%),var(--pf-panel);text-align:center;}
+.pf-bp-empty-icon{display:grid;place-items:center;width:58px;height:58px;margin-bottom:4px;border:1px solid color-mix(in srgb,var(--pf-violet) 26%,transparent);border-radius:19px;background:color-mix(in srgb,var(--pf-violet) 11%,transparent);color:var(--pf-violet);}
+.pf-bp-empty h4{margin:0;color:var(--pf-ink);font-size:16px;font-weight:680;line-height:1.4;}
+.pf-bp-empty p{max-width:360px;margin:0 0 8px;color:var(--pf-muted);font-size:12px;line-height:1.7;}
+.pf-blueprint{isolation:isolate;transition:transform .24s cubic-bezier(.2,.7,.2,1),border-color .24s ease,box-shadow .24s ease;}
+.pf-blueprint:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--pf-tone) 34%,var(--pf-border));box-shadow:0 26px 42px -32px color-mix(in srgb,var(--pf-tone) 62%,transparent),inset 0 1px 0 color-mix(in srgb,var(--pf-ink) 7%,transparent);}
+.pf-blueprint::after{transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .3s ease;}
+.pf-blueprint:hover::after{transform:scale(1.18);opacity:.9;}
+.pf-bp-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px;min-width:0;}
+.pf-bp-shape{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid var(--pf-border-soft);border-radius:999px;background:color-mix(in srgb,var(--pf-panel2) 68%,transparent);color:var(--pf-muted);font-size:9px;line-height:1.4;white-space:nowrap;}
+.pf-bp-shape svg{flex:none;color:var(--pf-tone);}
+.pf-bp-fav{appearance:none;display:grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid var(--pf-border-soft);border-radius:9px;background:color-mix(in srgb,var(--pf-ink) 2.5%,transparent);color:var(--pf-muted);cursor:pointer;transition:color .16s ease,border-color .16s ease,background .16s ease,transform .16s ease,box-shadow .16s ease;}
+.pf-bp-fav:hover{color:var(--pf-amber);border-color:color-mix(in srgb,var(--pf-amber) 42%,var(--pf-border));transform:translateY(-1px) rotate(-4deg);}
+.pf-bp-fav[aria-pressed="true"]{color:var(--pf-amber);border-color:color-mix(in srgb,var(--pf-amber) 44%,transparent);background:color-mix(in srgb,var(--pf-amber) 11%,transparent);box-shadow:0 5px 13px -9px color-mix(in srgb,var(--pf-amber) 76%,transparent);}
+.pf-audit-aside{background:radial-gradient(125% 115% at 0% 0%,color-mix(in srgb,var(--pf-violet) 22%,transparent),transparent 58%),radial-gradient(100% 80% at 100% 100%,color-mix(in srgb,var(--pf-cyan) 8%,transparent),transparent 60%),var(--pf-panel);}
+.pf-ring{box-shadow:0 12px 30px -18px color-mix(in srgb,var(--pf-violet) 82%,transparent),0 0 0 5px color-mix(in srgb,var(--pf-violet) 6%,transparent);}
+.pf-btn-quiet-danger[data-armed="true"]{color:var(--pf-pink);border-color:color-mix(in srgb,var(--pf-pink) 32%,transparent);background:color-mix(in srgb,var(--pf-pink) 9%,transparent);}
+.pf-report-block{margin-top:14px;padding-top:13px;border-top:1px dashed var(--pf-border-soft);}
+.pf-report-head{display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+.pf-report-icon{display:grid;place-items:center;flex:none;width:31px;height:31px;border:1px solid color-mix(in srgb,var(--pf-violet) 26%,transparent);border-radius:10px;background:color-mix(in srgb,var(--pf-violet) 11%,transparent);color:var(--pf-violet);}
+.pf-report-head>div{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.pf-report-head strong{color:var(--pf-ink);font-size:11px;font-weight:650;line-height:1.5;}
+.pf-report-head>div>span{color:var(--pf-muted);font:500 9px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;}
+.pf-report-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;}
+.pf-report-actions .pf-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:7px 9px;border-radius:10px;font-size:10px;font-weight:620;line-height:1.4;white-space:nowrap;cursor:pointer;transition:transform .16s ease,border-color .16s ease,background .16s ease;}
+.pf-report-actions .pf-btn:active{transform:scale(.985);}
+.pf-report-actions .pf-btn svg{flex:none;}
+.pf-report-copy{border:1px solid var(--pf-border-soft);background:color-mix(in srgb,var(--pf-ink) 3%,transparent);color:var(--pf-muted);}
+.pf-report-copy:hover{color:var(--pf-ink);border-color:color-mix(in srgb,var(--pf-cyan) 32%,var(--pf-border));background:color-mix(in srgb,var(--pf-cyan) 7%,transparent);}
+.pf-audit-notice{margin:10px 0 0;}
+.pf-group{overflow:hidden;transition:border-color .22s ease,background .22s ease,box-shadow .22s ease;}
+.pf-group::before{content:"";position:absolute;left:0;top:17px;bottom:17px;width:2px;border-radius:99px;background:linear-gradient(var(--pf-tone),transparent);opacity:.62;}
+.pf-group[data-complete="true"]{border-color:color-mix(in srgb,var(--pf-cyan) 28%,var(--pf-border-soft));background:linear-gradient(120deg,color-mix(in srgb,var(--pf-cyan) 4%,var(--pf-panel)),var(--pf-panel));}
+.pf-group[data-complete="true"] .pf-group-count{color:var(--pf-cyan);border-color:color-mix(in srgb,var(--pf-cyan) 30%,transparent);background:color-mix(in srgb,var(--pf-cyan) 8%,transparent);}
+.pf-group-side{display:flex;flex-direction:column;align-items:flex-end;flex:none;gap:4px;}
+.pf-group-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:1px;}
+.pf-mini-action{appearance:none;display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border:0;border-radius:6px;background:transparent;color:var(--pf-muted);font-size:9px;font-weight:560;line-height:1.5;white-space:nowrap;cursor:pointer;transition:color .16s ease,background .16s ease;}
+.pf-mini-action svg{flex:none;}
+.pf-mini-action:hover:not(:disabled){color:var(--pf-ink);background:color-mix(in srgb,var(--pf-tone) 12%,transparent);}
+.pf-mini-action:disabled{opacity:.32;cursor:default;}
+.pf-group-progress{height:3px;margin:0 0 9px;border-radius:99px;background:color-mix(in srgb,var(--pf-ink) 5%,transparent);overflow:hidden;}
+.pf-group-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--pf-tone),color-mix(in srgb,var(--pf-tone) 52%,var(--pf-cyan)));transition:width .36s cubic-bezier(.2,.7,.2,1);}
+.pf-group[data-complete="true"] .pf-check-title{color:color-mix(in srgb,var(--pf-ink) 78%,var(--pf-muted));}
+.pf-sr-only{position:absolute !important;width:1px !important;height:1px !important;padding:0 !important;margin:-1px !important;overflow:hidden !important;clip:rect(0 0 0 0) !important;white-space:nowrap !important;border:0 !important;}
+@media (max-width:900px){
+  .pf-route{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px 4px 0;}
+  .pf-route-link{display:none;}
+  .pf-report-block{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:11px;}
+  .pf-report-head{margin-bottom:0;}
+  .pf-report-actions{grid-template-columns:auto auto;}
+  .pf-audit-notice{grid-column:1 / -1;}
+}
+@media (max-width:720px){
+  .pf-route{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+  .pf-route-step{padding:8px 9px;}
+  .pf-search{height:40px;}
+  .pf-fav-toggle{height:40px;padding:0 9px;}
+  .pf-bp-tools{gap:4px;}
+}
+@media (max-width:560px){
+  .pf-hero-art::after{width:150px;height:150px;opacity:.32;}
+  .pf-route{padding:10px 2px 0;gap:6px;}
+  .pf-route-step{padding:7px 8px;gap:7px;border-radius:12px;}
+  .pf-route-node{width:25px;height:25px;border-radius:8px;}
+  .pf-route-copy strong{font-size:10.5px;}
+  .pf-route-copy em{display:none;}
+  .pf-shelf-label{font-size:9.5px;}
+  .pf-shelf-chip{padding:4px 8px;font-size:10px;}
+  .pf-library-tools{gap:6px;padding:0;}
+  .pf-fav-toggle span:nth-child(2){display:none;}
+  .pf-fav-toggle{padding:0 10px;}
+  .pf-shape-filters{padding:0 0 8px;gap:5px;}
+  .pf-shape-filter{padding:4px 8px;font-size:10px;}
+  .pf-library-meta{padding:0 2px 10px;}
+  .pf-bp-shape{display:none;}
+  .pf-bp-fav{width:29px;height:29px;}
+  .pf-report-block{display:block;}
+  .pf-report-head{margin-bottom:9px;}
+  .pf-report-actions{grid-template-columns:minmax(0,1fr) auto;}
+  .pf-group-head{gap:7px;}
+  .pf-group-side{gap:3px;}
+  .pf-mini-action{padding:2px 4px;font-size:8.5px;}
+  .pf-group-progress{margin-bottom:7px;}
+  .pf-btn-quiet-danger[data-armed="true"]{border-color:color-mix(in srgb,var(--pf-pink) 42%,transparent);}
+}
+`;
+
+    // ────────────────────────────────────────────────────────────────────────
+    // 11. Cordis registration
+    // ────────────────────────────────────────────────────────────────────────
+
+    function apply(ctx) {
+      ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'plugin-dev-forge: dictionaries');
+      ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+        name: 'plugins.bundle.config',
+        key: PACKAGE_NAME,
+        locale: NS,
+      }, ForgePanel));
+    }
+
+    return { name: MODULE_NAME, inject, apply };
+  },
+});
